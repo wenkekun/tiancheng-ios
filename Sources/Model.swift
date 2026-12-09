@@ -180,7 +180,9 @@ final class AppModel: ObservableObject {
         address = defaultAddress
         pin = defaultPin
         savePrefs()
-    }    private func savePrefs() {
+    }
+
+    private func savePrefs() {
         UserDefaults.standard.set(address, forKey: "app.address")
         UserDefaults.standard.set(pin, forKey: "app.pin")
     }
