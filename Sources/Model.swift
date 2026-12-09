@@ -17,7 +17,7 @@ struct WorkDraft {
 
     static func today() -> Date { Date() }
 
-    private static func ymd(_ d: Date) -> String {
+    static func ymd(_ d: Date) -> String {
         let f = DateFormatter()
         f.dateFormat = "yyyyMMdd"
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -71,7 +71,7 @@ struct CoachDraft {
     var liangdian = ""
     var deduct: Set<String> = []
 
-    private static func ymd(_ d: Date) -> String {
+    static func ymd(_ d: Date) -> String {
         let f = DateFormatter()
         f.dateFormat = "yyyyMMdd"
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -115,7 +115,7 @@ enum APIError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .badAddress: return "地址格式不对，例如 https://zhongjilx.loca.lt"
+        case .badAddress: return "先在设置里填电脑上「手机版」页显示的地址，例如 http://192.168.1.8:8765"
         case let .http(code, msg): return "服务器返回 \(code)：\(msg)"
         case let .network(msg): return "连不上：\(msg)"
         case .badData: return "服务器返回的数据看不懂"
@@ -148,8 +148,13 @@ final class AppModel: ObservableObject {
     @Published var jobState = "idle"
     @Published var jobMessage = ""
     @Published var screenshot: UIImage?
+    @Published var queue: [QueuedJob] = QueueStore.shared.jobs
+    @Published var syncing = false
+    @Published var autoSubmit: Bool = UserDefaults.standard.bool(forKey: "app.autoSubmit") {
+        didSet { UserDefaults.standard.set(autoSubmit, forKey: "app.autoSubmit") }
+    }
 
-    private let defaultAddress = "https://zhongjilx.loca.lt"
+    private let defaultAddress = ""
     private let defaultPin = "1234"
     private var sid: String?
 
@@ -175,17 +180,15 @@ final class AppModel: ObservableObject {
         address = defaultAddress
         pin = defaultPin
         savePrefs()
-    }
-
-    private func savePrefs() {
+    }    private func savePrefs() {
         UserDefaults.standard.set(address, forKey: "app.address")
         UserDefaults.standard.set(pin, forKey: "app.pin")
     }
 
-    private var baseURL: URL? {
+    var baseURL: URL? {
         var s = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        if s.isEmpty { s = defaultAddress }
-        if !s.lowercased().hasPrefix("http") { s = "https://" + s }
+        if s.isEmpty { return nil }
+        if !s.lowercased().hasPrefix("http") { s = "http://" + s }
         while s.hasSuffix("/") { s.removeLast() }
         guard let u = URL(string: s), u.host != nil else { return nil }
         return u
@@ -238,7 +241,9 @@ final class AppModel: ObservableObject {
         } catch {
             connected = false
             errorText = message(for: error)
+            return
         }
+        await flushQueue()
     }
 
     func disconnect() {
@@ -316,17 +321,89 @@ final class AppModel: ObservableObject {
     }
 
     private func pollUntilDone() async {
+        await waitUntilDone()
+    }
+
+    /// 等待电脑端把当前任务做完；true = 正常结束
+    @discardableResult
+    private func waitUntilDone() async -> Bool {
         for _ in 0..<160 {
             guard let st = try? await fetchState() else {
                 jobMessage = "读取状态失败，稍后手动刷新"
-                return
+                return false
             }
             jobState = st.state
             if !st.message.isEmpty { jobMessage = st.message }
-            if st.state == "done" || st.state == "error" || st.state == "idle" { return }
+            if st.state == "done" || st.state == "error" || st.state == "idle" { return true }
             try? await Task.sleep(nanoseconds: 900_000_000)
         }
         jobMessage = "等太久还没执行完，点「查看页面」看看"
+        return false
+    }
+
+    // MARK: 待上传队列
+
+    func enqueue(work: WorkDraft) {
+        let job = QueuedJob(kind: "work",
+                            action: autoSubmit ? "submit" : "save",
+                            work: work.snapshot)
+        queue.append(job)
+        QueueStore.shared.save(queue)
+        jobMessage = "已存到手机（共 \(queue.count) 条），连上电脑后自动上传"
+        errorText = nil
+    }
+
+    func enqueue(coach: CoachDraft) {
+        let job = QueuedJob(kind: "cc",
+                            action: autoSubmit ? "submit" : "save",
+                            coach: coach.snapshot)
+        queue.append(job)
+        QueueStore.shared.save(queue)
+        jobMessage = "已存到手机（共 \(queue.count) 条），连上电脑后自动上传"
+        errorText = nil
+    }
+
+    func removeJob(_ id: String) {
+        queue.removeAll { $0.id == id }
+        QueueStore.shared.save(queue)
+    }
+
+    func clearQueue() {
+        queue.removeAll()
+        QueueStore.shared.save(queue)
+    }
+
+    /// 连上电脑后，按保存顺序一条一条填（必要时提交）
+    func flushQueue() async {
+        guard connected, !syncing, !queue.isEmpty else { return }
+        syncing = true
+        defer { syncing = false }
+        while let job = queue.first {
+            do {
+                let data = try await postJSON("api/fill", body: job.payload)
+                if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let ok = obj["ok"] as? Bool, ok == false {
+                    throw APIError.http(200, (obj["error"] as? String) ?? "填入失败")
+                }
+                let finished = await waitUntilDone()
+                if !finished {
+                    throw APIError.network("等待电脑端完成超时")
+                }
+                if jobState == "error" {
+                    throw APIError.http(200, jobMessage.isEmpty ? "电脑端填写出错" : jobMessage)
+                }
+                if job.action == "submit" {
+                    _ = try await postJSON("api/submit", body: ["mode": job.mode, "action": "submit"])
+                    try? await Task.sleep(nanoseconds: 800_000_000)
+                }
+                queue.removeFirst()
+                QueueStore.shared.save(queue)
+                jobMessage = "已上传：\(job.summary)"
+            } catch {
+                errorText = "待上传的「\(job.summary)」失败：" + message(for: error)
+                break
+            }
+        }
     }
 
     func refreshLogin() async {

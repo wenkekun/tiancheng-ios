@@ -35,28 +35,40 @@ struct CarWorkView: View {
                     }
 
                     VStack(spacing: 10) {
-                        BigButton(title: model.busy ? "处理中…" : "填入页面",
-                                  systemImage: "square.and.arrow.down",
-                                  enabled: !model.busy) {
-                            Task { await model.fill(draft.payload) }
+                        BigButton(title: "存到手机（离线也能用）",
+                                  systemImage: "tray.and.arrow.down.fill",
+                                  style: .secondary) {
+                            model.enqueue(work: draft)
                         }
-                        HStack(spacing: 10) {
-                            BigButton(title: "查看页面", systemImage: "eye", style: .secondary) {
-                                Task {
-                                    await model.loadScreenshot(mode: "work")
-                                    showShot = model.screenshot != nil
+
+                        if model.connected {
+                            BigButton(title: model.busy ? "处理中…" : "立即填到电脑",
+                                      systemImage: "square.and.arrow.down",
+                                      enabled: !model.busy) {
+                                Task { await model.fill(draft.payload) }
+                            }
+                            HStack(spacing: 10) {
+                                BigButton(title: "查看页面", systemImage: "eye", style: .secondary) {
+                                    Task {
+                                        await model.loadScreenshot(mode: "work")
+                                        showShot = model.screenshot != nil
+                                    }
+                                }
+                                BigButton(title: "暂存", systemImage: "tray.and.arrow.down", style: .secondary) {
+                                    Task { await model.submit(mode: "work", action: "save") }
                                 }
                             }
-                            BigButton(title: "暂存", systemImage: "tray.and.arrow.down", style: .secondary) {
-                                Task { await model.submit(mode: "work", action: "save") }
+                            BigButton(title: "提交", systemImage: "paperplane.fill", style: .ghost) {
+                                Task { await model.submit(mode: "work", action: "submit") }
                             }
+                            Text("程序只填不点提交；确认无误后再点「提交」。")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color.textSub)
+                        } else {
+                            Text("现在没连电脑：点上面「存到手机」，连上后会自动按顺序上传并填写。")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color.textSub)
                         }
-                        BigButton(title: "提交", systemImage: "paperplane.fill", style: .ghost) {
-                            Task { await model.submit(mode: "work", action: "submit") }
-                        }
-                        Text("程序只填不点提交；确认无误后再点「提交」。")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.textSub)
                     }
 
                     if let err = model.errorText {

@@ -121,28 +121,40 @@ struct CoachView: View {
                     }
 
                     VStack(spacing: 10) {
-                        BigButton(title: model.busy ? "处理中…" : "填入页面",
-                                  systemImage: "square.and.arrow.down",
-                                  enabled: !model.busy) {
-                            Task { await model.fill(draft.payload) }
+                        BigButton(title: "存到手机（离线也能用）",
+                                  systemImage: "tray.and.arrow.down.fill",
+                                  style: .secondary) {
+                            model.enqueue(coach: draft)
                         }
-                        HStack(spacing: 10) {
-                            BigButton(title: "查看页面", systemImage: "eye", style: .secondary) {
-                                Task {
-                                    await model.loadScreenshot(mode: "cc")
-                                    showShot = model.screenshot != nil
+
+                        if model.connected {
+                            BigButton(title: model.busy ? "处理中…" : "立即填到电脑",
+                                      systemImage: "square.and.arrow.down",
+                                      enabled: !model.busy) {
+                                Task { await model.fill(draft.payload) }
+                            }
+                            HStack(spacing: 10) {
+                                BigButton(title: "查看页面", systemImage: "eye", style: .secondary) {
+                                    Task {
+                                        await model.loadScreenshot(mode: "cc")
+                                        showShot = model.screenshot != nil
+                                    }
+                                }
+                                BigButton(title: "暂存", systemImage: "tray.and.arrow.down", style: .secondary) {
+                                    Task { await model.submit(mode: "cc", action: "save") }
                                 }
                             }
-                            BigButton(title: "暂存", systemImage: "tray.and.arrow.down", style: .secondary) {
-                                Task { await model.submit(mode: "cc", action: "save") }
+                            BigButton(title: "提交", systemImage: "paperplane.fill", style: .ghost) {
+                                Task { await model.submit(mode: "cc", action: "submit") }
                             }
+                            Text("提交前先「查看页面」核对一遍，签认情况程序自动选「认可」。")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color.textSub)
+                        } else {
+                            Text("现在没连电脑：点上面「存到手机」，连上后会自动按顺序上传并填写。")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color.textSub)
                         }
-                        BigButton(title: "提交", systemImage: "paperplane.fill", style: .ghost) {
-                            Task { await model.submit(mode: "cc", action: "submit") }
-                        }
-                        Text("提交前先「查看页面」核对一遍，签认情况程序自动选「认可」。")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.textSub)
                     }
 
                     if let err = model.errorText {
