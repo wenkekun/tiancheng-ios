@@ -7,13 +7,19 @@ struct WorkDraft {
     var gonghao = ""
     var remark = ""
     var kaicheDate = WorkDraft.today()
-    var kaicheClock = "0800"
+    var kaicheClock = ""
     var kaicheStation = ""
     var kaicheCheci = ""
     var daodaDate = WorkDraft.today()
-    var daodaClock = "1200"
+    var daodaClock = ""
     var daodaStation = ""
     var daodaCheci = ""
+
+    /// 本地已拍照片（保存在沙盒 photos 目录），上传成功后会清空。
+    var kaichePhoto: String? = nil
+    var daodaPhoto: String? = nil
+    var kaicheUploaded = false
+    var daodaUploaded = false
 
     static func today() -> Date { Date() }
 
@@ -309,8 +315,34 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func submit(mode: String, action: String) async {
-        busy = true
+    struct PhotoResult: Decodable {
+        var ok: Bool?
+        var dt: String?
+        var name: String?
+        var folder: String?
+        var error: String?
+    }
+
+    /// 把一张添乘照片传到电脑，电脑存进照片文件夹并认时间。成功返回识别到的时间。
+    @discardableResult
+    func uploadPhoto(_ data: Data, stage: String, station: String, train: String,
+                     dep: String, arr: String, when: String) async throws -> PhotoResult {
+        let body: [String: Any] = [
+            "data": data.base64EncodedString(),
+            "stage": stage,
+            "station": station,
+            "train": train,
+            "dep_train": dep,
+            "arr_train": arr,
+            "when": when,
+        ]
+        let out = try await postJSON("api/photo", body: body)
+        let res = try JSONDecoder().decode(PhotoResult.self, from: out)
+        if res.ok == false { throw APIError.http(200, res.error ?? "照片上传失败") }
+        return res
+    }
+
+    func submit(mode: String, action: String) async {        busy = true
         errorText = nil
         defer { busy = false }
         do {
