@@ -1,103 +1,82 @@
-﻿import Foundation
+import Foundation
 import UIKit
 
-// MARK: - 鏈嶅姟鍣ㄧ姸鎬?
-struct JobState: Decodable {
-    var state: String = "idle"
-    var message: String = ""
-    var time: Double = 0
-    var uptime: Int = 0
-}
-
-enum APIError: LocalizedError {
-    case badAddress
-    case wrongPin
-    case notReachable
-    case server(String)
-
-    var errorDescription: String? {
-        switch self {
-        case .badAddress:   return "鍦板潃涓嶅锛屽簲璇ュ儚 https://zhongjilx.loca.lt"
-        case .wrongPin:     return "璁块棶瀵嗙爜涓嶅锛堢數鑴戜笂鏄?web_cfg.json 閲岀殑 pin锛岄粯璁?1234锛?
-        case .notReachable: return "杩炰笉涓婄數鑴戜笂鐨勭▼搴忥細纭鐢佃剳绋嬪簭寮€鐫€銆佸湴鍧€娌″彉銆佹墜鏈烘湁缃?
-        case .server(let s): return s
-        }
-    }
-}
-
-// MARK: - 琛ㄥ崟鑽夌
+// MARK: - 草稿
 
 struct WorkDraft {
     var gonghao = ""
-    var kaicheDate = Date()
-    var kaicheClock = Date()
+    var remark = ""
+    var kaicheDate = WorkDraft.today()
+    var kaicheClock = "0800"
     var kaicheStation = ""
     var kaicheCheci = ""
-    var daodaDate = Date()
-    var daodaClock = Date()
+    var daodaDate = WorkDraft.today()
+    var daodaClock = "1200"
     var daodaStation = ""
     var daodaCheci = ""
-    var remark = ""
+
+    static func today() -> Date { Date() }
+
+    private static func ymd(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyyMMdd"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        return f.string(from: d)
+    }
 
     var payload: [String: Any] {
         [
             "mode": "work",
             "gonghao": gonghao,
-            "kaiche_date": Self.day(kaicheDate),
-            "kaiche_clock": Self.clock(kaicheClock),
+            "kaiche_date": WorkDraft.ymd(kaicheDate),
+            "kaiche_clock": kaicheClock,
             "kaiche_station": kaicheStation,
             "kaiche_checi": kaicheCheci,
-            "daoda_date": Self.day(daodaDate),
-            "daoda_clock": Self.clock(daodaClock),
+            "daoda_date": WorkDraft.ymd(daodaDate),
+            "daoda_clock": daodaClock,
             "daoda_station": daodaStation,
             "daoda_checi": daodaCheci,
-            "remark": remark
+            "remark": remark,
         ]
-    }
-
-    static func day(_ d: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyyMMdd"
-        return f.string(from: d)
-    }
-
-    static func clock(_ d: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "HHmm"
-        return f.string(from: d)
     }
 }
 
 struct CoachDraft {
     static let models = ["FXD3J", "FXD1J", "KZ25TA"]
-    static let checiTypes = ["鏃?, "C", "D", "0C", "DJ"]
-    static let lines = ["鍏版笣绾?, "涓滅幆绾?, "瑗勬笣绾?, "宸村崡绾?, "娓濇€€绾?, "娌搲绾?, "楂樺崡绾?, "閲嶅簡鏋㈢航"]
-    static let rateItems = ["浠浠〃", "鍑洪€€鍕や綔涓?, "璋冭溅浣滀笟", "骞崇ǔ鎿嶇旱", "鏈鸿溅鎿嶇旱",
-                            "鍋滆溅瀵规爣", "纭淇″彿鍙婂交搴曠灜鏈?, "鍛煎敜搴旂瓟鍙婅溅鏈鸿仈鎺?,
-                            "鎸夊浘琛岃溅", "琛岃溅瀹夊叏鎺柦鎵ц"]
+    static let checiTypes = ["无", "C", "D", "0C", "DJ"]
+    static let lines = ["兰渝线", "东环线", "襄渝线", "巴南线", "渝怀线", "沪蓉线", "高南线", "重庆枢纽"]
+    static let rateItems = [
+        "仪容仪表", "出退勤作业", "调车作业", "平稳操纵", "机车操纵",
+        "停车对标", "确认信号及彻底瞭望", "呼唤应答及车机联控", "按图行车", "行车安全措施执行",
+    ]
 
     var model = "FXD3J"
     var number = ""
     var checiType = "C"
     var checiNo = ""
-    var line = "鍏版笣绾?
+    var line = "兰渝线"
     var qujianA = ""
     var qujianB = ""
     var startDate = Date()
-    var startClock = Date()
+    var startClock = "0800"
     var endDate = Date()
-    var endClock = Date()
-    var liangshu = ""
+    var endClock = "1200"
+    var liangshu = "8"
     var zongzhong = ""
     var jichang = ""
     var crew = ""
-    var zhidao = "鏄?
+    var zhidao = "是"
     var buzu = ""
     var jianyi = ""
     var liangdian = ""
     var deduct: Set<String> = []
+
+    private static func ymd(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyyMMdd"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        return f.string(from: d)
+    }
 
     var payload: [String: Any] {
         [
@@ -109,10 +88,10 @@ struct CoachDraft {
             "line": line,
             "qujian_a": qujianA,
             "qujian_b": qujianB,
-            "start_date": WorkDraft.day(startDate),
-            "start_clock": WorkDraft.clock(startClock),
-            "end_date": WorkDraft.day(endDate),
-            "end_clock": WorkDraft.clock(endClock),
+            "start_date": CoachDraft.ymd(startDate),
+            "start_clock": startClock,
+            "end_date": CoachDraft.ymd(endDate),
+            "end_clock": endClock,
             "liangshu": liangshu,
             "zongzhong": zongzhong,
             "jichang": jichang,
@@ -121,195 +100,284 @@ struct CoachDraft {
             "buzu": buzu,
             "jianyi": jianyi,
             "liangdian": liangdian,
-            "deduct": Array(deduct)
+            "deduct": Array(deduct),
         ]
     }
 }
 
-// MARK: - 涓绘ā鍨?
+// MARK: - 请求错误
+
+enum APIError: LocalizedError {
+    case badAddress
+    case http(Int, String)
+    case network(String)
+    case badData
+
+    var errorDescription: String? {
+        switch self {
+        case .badAddress: return "地址格式不对，例如 https://zhongjilx.loca.lt"
+        case let .http(code, msg): return "服务器返回 \(code)：\(msg)"
+        case let .network(msg): return "连不上：\(msg)"
+        case .badData: return "服务器返回的数据看不懂"
+        }
+    }
+}
+
+// MARK: - 全局状态
+
 @MainActor
 final class AppModel: ObservableObject {
     @Published var address: String
     @Published var pin: String
     @Published var connected = false
     @Published var busy = false
+    @Published var errorText: String?
     @Published var jobState = "idle"
     @Published var jobMessage = ""
-    @Published var errorText: String?
     @Published var screenshot: UIImage?
 
-    private let defaults = UserDefaults.standard
-    private static let defaultAddress = "https://zhongjilx.loca.lt"
+    private let defaultAddress = "https://zhongjilx.loca.lt"
+    private let defaultPin = "1234"
+    private var sid: String?
+
+    private let session: URLSession
 
     init() {
-        address = defaults.string(forKey: "tiancheng.server") ?? Self.defaultAddress
-        pin = defaults.string(forKey: "tiancheng.pin") ?? "1234"
+        address = UserDefaults.standard.string(forKey: "app.address") ?? defaultAddress
+        pin = UserDefaults.standard.string(forKey: "app.pin") ?? defaultPin
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 30
+        cfg.timeoutIntervalForResource = 120
+        session = URLSession(configuration: cfg)
     }
 
-    var baseURL: URL? {
-        var s = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        if s.isEmpty { return nil }
-        if !s.lowercased().hasPrefix("http://") && !s.lowercased().hasPrefix("https://") {
-            s = "https://" + s
-        }
-        while s.hasSuffix("/") { s.removeLast() }
-        return URL(string: s)
-    }
+    // MARK: 地址
 
     func resetAddress() {
-        address = Self.defaultAddress
-        saveAddress()
+        address = defaultAddress
+        pin = defaultPin
+        savePrefs()
     }
 
-    func saveAddress() {
-        defaults.set(address, forKey: "tiancheng.server")
-        defaults.set(pin, forKey: "tiancheng.pin")
+    private func savePrefs() {
+        UserDefaults.standard.set(address, forKey: "app.address")
+        UserDefaults.standard.set(pin, forKey: "app.pin")
     }
 
-    // MARK: 杩炴帴 / 鐧诲綍
+    private var baseURL: URL? {
+        var s = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.isEmpty { s = defaultAddress }
+        if !s.lowercased().hasPrefix("http") { s = "https://" + s }
+        while s.hasSuffix("/") { s.removeLast() }
+        guard let u = URL(string: s), u.host != nil else { return nil }
+        return u
+    }
+
+    private func url(_ path: String) throws -> URL {
+        guard let base = baseURL else { throw APIError.badAddress }
+        return base.appendingPathComponent(path)
+    }
+
+    // MARK: 连接
 
     func connect() async {
-        saveAddress()
-        guard let base = baseURL else {
-            errorText = APIError.badAddress.errorDescription
-            return
-        }
         busy = true
         errorText = nil
         defer { busy = false }
-
-        var req = URLRequest(url: base.appendingPathComponent("login"))
-        req.httpMethod = "POST"
-        req.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        req.httpBody = "pin=\(pin.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? pin)".data(using: .utf8)
-        req.timeoutInterval = 20
-
         do {
-            let (data, _) = try await URLSession.shared.data(for: req)
-            let cookies = HTTPCookieStorage.shared.cookies(for: base) ?? []
-            let hasSession = cookies.contains { $0.name == "sid" }
-            if hasSession {
-                connected = true
-                await refreshState()
-                return
+            guard let base = baseURL else { throw APIError.badAddress }
+            savePrefs()
+            sid = nil
+
+            var req = URLRequest(url: base.appendingPathComponent("login"))
+            req.httpMethod = "POST"
+            req.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
+            let body = "pin=" + (pin.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? pin)
+            req.httpBody = body.data(using: .utf8)
+
+            let (data, resp) = try await send(req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let text = String(data: data, encoding: .utf8) ?? ""
+
+            if let http = resp as? HTTPURLResponse,
+               let setCookie = http.value(forHTTPHeaderField: "Set-Cookie"),
+               let m = setCookie.split(separator: ";").first,
+               m.hasPrefix("sid=") {
+                sid = String(m.dropFirst("sid=".count))
             }
-            // 娌℃嬁鍒?cookie锛氱湅鏄笉鏄瘑鐮侀敊浜嗭紙椤甸潰閲屽甫銆屽瘑鐮佷笉瀵广€嶏級
-            let html = String(data: data, encoding: .utf8) ?? ""
-            if html.contains("瀵嗙爜涓嶅") || html.contains("瀵嗙爜涓嶅") {
-                throw APIError.wrongPin
+
+            if code == 200 && text.contains("密码不对") {
+                throw APIError.http(200, "访问密码不对")
             }
-            throw APIError.wrongPin
-        } catch let e as APIError {
-            errorText = e.errorDescription
+            guard code == 200 || code == 302 || code == 303 || sid != nil else {
+                throw APIError.http(code, "登录没有成功")
+            }
+
+            let st = try await fetchState()
+            jobState = st.state
+            jobMessage = st.message
+            connected = true
         } catch {
-            errorText = APIError.notReachable.errorDescription
+            connected = false
+            errorText = message(for: error)
         }
     }
 
     func disconnect() {
-        if let base = baseURL {
-            for c in HTTPCookieStorage.shared.cookies(for: base) ?? [] {
-                HTTPCookieStorage.shared.deleteCookie(c)
-            }
-        }
         connected = false
+        sid = nil
+        errorText = nil
         jobState = "idle"
         jobMessage = ""
     }
 
-    private func request(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
-        guard let base = baseURL else { throw APIError.badAddress }
-        var req = URLRequest(url: base.appendingPathComponent(path))
-        req.httpMethod = method
-        req.timeoutInterval = 30
-        if let body {
-            req.httpBody = body
-            req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        }
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        if let http = resp as? HTTPURLResponse, http.statusCode == 401 {
-            connected = false
-            throw APIError.server("鐧诲綍宸插け鏁堬紝璇烽噸鏂拌繛鎺?)
-        }
-        return data
+    // MARK: 状态
+
+    struct JobStatus: Decodable {
+        var state: String
+        var message: String
+        var time: Int?
+        var uptime: Int?
     }
 
-    // MARK: 鐘舵€?
-    func refreshState() async {
+    @discardableResult
+    func refreshState() async -> JobStatus? {
         do {
-            let data = try await request("api/state")
-            let st = try JSONDecoder().decode(JobState.self, from: data)
+            let st = try await fetchState()
             jobState = st.state
             jobMessage = st.message
+            connected = true
+            return st
         } catch {
-            // 鍚庡彴闈欓粯澶辫触锛屼笉鎵撴壈鐢ㄦ埛
+            errorText = message(for: error)
+            return nil
         }
     }
 
-    // MARK: 鍔ㄤ綔
+    private func fetchState() async throws -> JobStatus {
+        var req = URLRequest(url: try url("api/state"))
+        req.httpMethod = "GET"
+        let (data, _) = try await send(req)
+        guard let st = try? JSONDecoder().decode(JobStatus.self, from: data) else {
+            throw APIError.badData
+        }
+        return st
+    }
+
+    // MARK: 操作
 
     func fill(_ payload: [String: Any]) async {
-        await run { [weak self] in
-            guard let self else { return }
-            let body = try JSONSerialization.data(withJSONObject: payload)
-            _ = try await self.request("api/fill", method: "POST", body: body)
-            self.jobState = "running"
-            self.jobMessage = "宸叉敹鍒帮紝姝ｅ湪濉啓鈥?
+        busy = true
+        errorText = nil
+        defer { busy = false }
+        do {
+            let data = try await postJSON("api/fill", body: payload)
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                if let ok = obj["ok"] as? Bool, ok == false {
+                    throw APIError.http(200, (obj["error"] as? String) ?? "填入失败")
+                }
+                if let msg = obj["message"] as? String { jobMessage = msg }
+            }
+            await pollUntilDone()
+        } catch {
+            errorText = message(for: error)
         }
-        await pollUntilDone()
     }
 
     func submit(mode: String, action: String) async {
-        await run { [weak self] in
-            guard let self else { return }
-            let body = try JSONSerialization.data(withJSONObject: ["mode": mode, "action": action])
-            _ = try await self.request("api/submit", method: "POST", body: body)
-            self.jobState = "running"
-            self.jobMessage = action == "save" ? "姝ｅ湪鐐规殏瀛樷€? : "姝ｅ湪鐐规彁浜も€?
-        }
-        await pollUntilDone()
-    }
-
-    func refreshLogin() async {
-        await run { [weak self] in
-            guard let self else { return }
-            _ = try await self.request("api/refresh_login", method: "POST", body: Data("{}".utf8))
-            self.jobMessage = "姝ｅ湪閫氳繃鎴愰搧閫氬埛鏂扮櫥褰曗€?
-        }
-        await pollUntilDone()
-    }
-
-    func loadScreenshot(mode: String) async {
-        do {
-            let data = try await request(mode == "cc" ? "api/screenshot?mode=cc" : "api/screenshot")
-            if let img = UIImage(data: data), data.count > 2000 {
-                screenshot = img
-            } else if let text = String(data: data, encoding: .utf8) {
-                errorText = text
-            }
-        } catch {
-            errorText = error.localizedDescription
-        }
-    }
-
-    private func run(_ work: @escaping () async throws -> Void) async {
         busy = true
         errorText = nil
+        defer { busy = false }
         do {
-            try await work()
-        } catch let e as APIError {
-            errorText = e.errorDescription
+            _ = try await postJSON("api/submit", body: ["mode": mode, "action": action])
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            await refreshState()
         } catch {
-            errorText = (error as NSError).localizedDescription
+            errorText = message(for: error)
         }
-        busy = false
     }
 
     private func pollUntilDone() async {
-        for _ in 0..<120 {
-            try? await Task.sleep(nanoseconds: 1_200_000_000)
-            await refreshState()
-            if jobState != "running" { return }
+        for _ in 0..<160 {
+            guard let st = try? await fetchState() else {
+                jobMessage = "读取状态失败，稍后手动刷新"
+                return
+            }
+            jobState = st.state
+            if !st.message.isEmpty { jobMessage = st.message }
+            if st.state == "done" || st.state == "error" || st.state == "idle" { return }
+            try? await Task.sleep(nanoseconds: 900_000_000)
         }
+        jobMessage = "等太久还没执行完，点「查看页面」看看"
+    }
+
+    func refreshLogin() async {
+        busy = true
+        errorText = nil
+        defer { busy = false }
+        do {
+            _ = try await postJSON("api/refresh_login", body: [:])
+            jobMessage = "正在刷新登录…"
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            await pollUntilDone()
+        } catch {
+            errorText = message(for: error)
+        }
+    }
+
+    func loadScreenshot(mode: String) async {
+        errorText = nil
+        do {
+            var comps = URLComponents(url: try url("api/screenshot"), resolvingAgainstBaseURL: false)
+            comps?.queryItems = [URLQueryItem(name: "mode", value: mode)]
+            guard let u = comps?.url else { throw APIError.badAddress }
+            var req = URLRequest(url: u)
+            req.httpMethod = "GET"
+            let (data, _) = try await send(req)
+            guard let img = UIImage(data: data) else { throw APIError.badData }
+            screenshot = img
+        } catch {
+            errorText = message(for: error)
+        }
+    }
+
+    // MARK: 网络
+
+    private func send(_ req: URLRequest) async throws -> (Data, URLResponse) {
+        var request = req
+        if let sid {
+            request.setValue("sid=\(sid)", forHTTPHeaderField: "Cookie")
+        }
+        do {
+            let (data, resp) = try await session.data(for: request)
+            if let http = resp as? HTTPURLResponse {
+                if http.statusCode == 401 || http.statusCode == 403 {
+                    connected = false
+                    throw APIError.http(http.statusCode, "登录已失效，请重新输入密码打开")
+                }
+                if http.statusCode >= 500 {
+                    throw APIError.http(http.statusCode, "电脑上的程序报错了")
+                }
+            }
+            return (data, resp)
+        } catch let e as APIError {
+            throw e
+        } catch {
+            throw APIError.network(error.localizedDescription)
+        }
+    }
+
+    private func postJSON(_ path: String, body: [String: Any]) async throws -> Data {
+        var req = URLRequest(url: try url(path))
+        req.httpMethod = "POST"
+        req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, _) = try await send(req)
+        return data
+    }
+
+    private func message(for error: Error) -> String {
+        if let e = error as? APIError { return e.errorDescription ?? "未知错误" }
+        return error.localizedDescription
     }
 }

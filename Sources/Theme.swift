@@ -1,77 +1,86 @@
-﻿import UIKit
 import SwiftUI
+import UIKit
+
+// MARK: - 颜色
 
 extension Color {
-    init(hex: UInt32) {
+    init(hex: UInt64, alpha: Double = 1.0) {
         self.init(
             .sRGB,
-            red: Double((hex >> 16) & 0xFF) / 255,
-            green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255,
-            opacity: 1
+            red: Double((hex >> 16) & 0xFF) / 255.0,
+            green: Double((hex >> 8) & 0xFF) / 255.0,
+            blue: Double(hex & 0xFF) / 255.0,
+            opacity: alpha
         )
     }
 
+    static let pageBG = Color(hex: 0xF2F4F8)
+    static let cardBG = Color.white
+    static let textMain = Color(hex: 0x1F2329)
+    static let textSub = Color(hex: 0x8A9099)
+    static let cardLine = Color(hex: 0xEDEFF2)
     static let brand = Color(hex: 0x2F6FED)
     static let brandDeep = Color(hex: 0x1E4FD6)
-    static let pageBG = Color(hex: 0xEEF2F7)
-    static let cardLine = Color(hex: 0xE3E9F2)
-    static let textMain = Color(hex: 0x1B2430)
-    static let textSub = Color(hex: 0x6E7A8A)
+    static let ok = Color(hex: 0x27AE60)
+    static let warn = Color(hex: 0xE67E22)
+    static let bad = Color(hex: 0xE74C3C)
 }
 
+// MARK: - 卡片
+
 struct Card<Content: View>: View {
-    var title: String? = nil
-    @ViewBuilder var content: Content
+    private let title: String?
+    @ViewBuilder private let content: () -> Content
+
+    init(title: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.content = content
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             if let title {
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.textSub)
             }
-            content
+            content()
         }
-        .padding(16)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.white)
-                .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 4)
-        )
+        .background(Color.cardBG)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
+
+// MARK: - 输入行
 
 struct FieldRow: View {
     let title: String
     @Binding var text: String
     var placeholder: String = ""
     var keyboard: UIKeyboardType = .default
-    var limit: Int? = nil
-    var hint: String? = nil
+    var limit: Int = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(title)
-                    .font(.system(size: 14))
-                    .foregroundStyle(Color.textMain)
-                Spacer(minLength: 8)
-                TextField(placeholder, text: $text)
-                    .multilineTextAlignment(.trailing)
-                    .keyboardType(keyboard)
-                    .font(.system(size: 15))
-                    .onChange(of: text) { newValue in
-                        if let limit, newValue.count > limit {
-                            text = String(newValue.prefix(limit))
-                        }
+            Text(title)
+                .font(.system(size: 14))
+                .foregroundStyle(Color.textMain)
+            TextField(placeholder, text: $text)
+                .font(.system(size: 15))
+                .keyboardType(keyboard)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 10)
+                .background(Color.pageBG)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .onChange(of: text) { newValue in
+                    if limit > 0, newValue.count > limit {
+                        text = String(newValue.prefix(limit))
                     }
-            }
-            if let hint {
-                Text(hint).font(.system(size: 11)).foregroundStyle(Color.textSub)
-            }
-            Divider().overlay(Color.cardLine)
+                }
         }
     }
 }
@@ -79,123 +88,151 @@ struct FieldRow: View {
 struct DateTimeRow: View {
     let title: String
     @Binding var date: Date
-    @Binding var clock: Date
-    var lockDate: Bool = false
+    @Binding var clock: String
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(title).font(.system(size: 14)).foregroundStyle(Color.textMain)
-            Spacer(minLength: 8)
-            if !lockDate {
-                DatePicker("", selection: $date, displayedComponents: [.date])
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 14))
+                .foregroundStyle(Color.textMain)
+            HStack(spacing: 8) {
+                DatePicker("", selection: $date, displayedComponents: .date)
                     .labelsHidden()
-                    .environment(\.locale, Locale(identifier: "zh_CN"))
+                Spacer(minLength: 4)
+                TextField("HHmm", text: $clock)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .font(.system(size: 15))
+                    .frame(maxWidth: 80)
+                    .onChange(of: clock) { newValue in
+                        let digits = newValue.filter { $0.isNumber }
+                        if digits.count > 4 {
+                            clock = String(digits.prefix(4))
+                        } else if digits != newValue {
+                            clock = digits
+                        }
+                    }
             }
-            DatePicker("", selection: $clock, displayedComponents: [.hourAndMinute])
-                .labelsHidden()
-                .environment(\.locale, Locale(identifier: "zh_CN"))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.pageBG)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
         }
-        .padding(.vertical, 2)
-        Divider().overlay(Color.cardLine)
     }
 }
 
+// MARK: - 按钮
+
 struct BigButton: View {
+    enum Style { case primary, secondary, ghost }
+
     let title: String
     var systemImage: String? = nil
-    var style: Style = .primary
     var enabled: Bool = true
+    var style: Style = .primary
     let action: () -> Void
-
-    enum Style { case primary, secondary, ghost }
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if let systemImage { Image(systemName: systemImage) }
+                if let systemImage {
+                    Image(systemName: systemImage)
+                }
                 Text(title)
             }
             .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(fgColor)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
-            .background(background)
-            .foregroundStyle(foreground)
+            .frame(height: 46)
+            .background(bgColor)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(style == .secondary ? Color.cardLine : Color.clear, lineWidth: 1)
-            )
-            .opacity(enabled ? 1 : 0.45)
+            .overlay {
+                if style == .secondary {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(Color.cardLine, lineWidth: 1)
+                }
+            }
+            .opacity(enabled ? 1 : 0.5)
         }
+        .buttonStyle(.plain)
         .disabled(!enabled)
     }
 
-    private var background: Color {
+    private var bgColor: Color {
         switch style {
-        case .primary: return .brand
-        case .secondary: return .white
-        case .ghost: return Color.brand.opacity(0.08)
+        case .primary: return Color.brand
+        case .secondary: return Color.cardBG
+        case .ghost: return Color.brand.opacity(0.10)
         }
     }
 
-    private var foreground: Color {
+    private var fgColor: Color {
         switch style {
         case .primary: return .white
-        case .secondary, .ghost: return .brandDeep
+        case .secondary: return Color.textMain
+        case .ghost: return Color.brand
         }
     }
 }
+
+// MARK: - 状态条
 
 struct StatusBanner: View {
     let state: String
     let message: String
 
     var body: some View {
-        if message.isEmpty { EmptyView() } else {
-            HStack(alignment: .top, spacing: 8) {
-                Circle()
-                    .fill(color)
-                    .frame(width: 8, height: 8)
-                    .padding(.top, 6)
-                Text(message)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.textMain)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .padding(12)
-            .background(color.opacity(0.08))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        HStack(spacing: 8) {
+            Circle()
+                .fill(color)
+                .frame(width: 8, height: 8)
+            Text(text)
+                .font(.system(size: 13))
+                .foregroundStyle(Color.textMain)
+                .lineLimit(2)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(color.opacity(0.10))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private var text: String {
+        switch state {
+        case "running": return message.isEmpty ? "正在执行…" : message
+        case "done": return message.isEmpty ? "执行完成" : message
+        case "error": return message.isEmpty ? "执行出错" : message
+        default: return message.isEmpty ? "空闲" : message
         }
     }
 
     private var color: Color {
         switch state {
-        case "error": return .red
-        case "done": return .green
-        case "running": return .orange
-        default: return .brand
+        case "running": return Color.brand
+        case "done": return Color.ok
+        case "error": return Color.bad
+        default: return Color.textSub
         }
     }
 }
 
+// MARK: - 标签
+
 struct Chip: View {
     let text: String
-    let selected: Bool
+    var selected: Bool = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(text)
-                .font(.system(size: 13))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(selected ? Color.brand : Color.white)
+                .font(.system(size: 13, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected ? Color.white : Color.textMain)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .stroke(selected ? Color.brand : Color.cardLine, lineWidth: 1)
-                )
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity)
+                .background(selected ? Color.brand : Color.pageBG)
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)

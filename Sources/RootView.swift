@@ -1,4 +1,4 @@
-﻿import UIKit
+import UIKit
 import SwiftUI
 
 struct RootView: View {
@@ -22,11 +22,11 @@ struct MainTabView: View {
     var body: some View {
         TabView {
             CarWorkView()
-                .tabItem { Label("杞︿笂宸ヤ綔", systemImage: "train.side.front.car") }
+                .tabItem { Label("车上工作", systemImage: "train.side.front.car") }
             CoachView()
-                .tabItem { Label("瀹㈣溅娣讳箻", systemImage: "tram.fill") }
+                .tabItem { Label("客车添乘", systemImage: "tram.fill") }
             SettingsView()
-                .tabItem { Label("璁剧疆", systemImage: "gearshape") }
+                .tabItem { Label("设置", systemImage: "gearshape") }
         }
         .tint(Color.brand)
         .onAppear {
@@ -35,7 +35,8 @@ struct MainTabView: View {
     }
 }
 
-// MARK: - 杩炴帴椤?
+// MARK: - 连接页
+
 struct ConnectView: View {
     @EnvironmentObject private var model: AppModel
     @FocusState private var focus: Bool
@@ -51,16 +52,16 @@ struct ConnectView: View {
                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
                             .frame(width: 84, height: 84)
                             .overlay(
-                                Text("濉?)
+                                Text("填")
                                     .font(.system(size: 42, weight: .bold))
                                     .foregroundStyle(.white)
                             )
                             .shadow(color: Color.brand.opacity(0.35), radius: 14, x: 0, y: 8)
 
-                        Text("娣讳箻濉姤鍔╂墜")
+                        Text("添乘填报助手")
                             .font(.system(size: 26, weight: .bold))
                             .foregroundStyle(Color.textMain)
-                        Text("杩炴帴浣犵數鑴戜笂鐨勫～鎶ョ▼搴?)
+                        Text("连接你电脑上的填报程序")
                             .font(.system(size: 14))
                             .foregroundStyle(Color.textSub)
                     }
@@ -68,7 +69,7 @@ struct ConnectView: View {
 
                     Card {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text("绋嬪簭鍦板潃")
+                            Text("程序地址")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Color.textSub)
 
@@ -80,22 +81,23 @@ struct ConnectView: View {
                                 .padding(12)
                                 .background(RoundedRectangle(cornerRadius: 10).fill(Color.pageBG))
 
-                            Text("璁块棶瀵嗙爜")
+                            Text("访问密码")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Color.textSub)
 
-                            SecureField("榛樿 1234", text: $model.pin)
+                            SecureField("默认 1234", text: $model.pin)
                                 .keyboardType(.numberPad)
                                 .padding(12)
                                 .background(RoundedRectangle(cornerRadius: 10).fill(Color.pageBG))
 
                             HStack(spacing: 10) {
-                                BigButton(title: model.busy ? "杩炴帴涓€? : "鎵撳紑", systemImage: "arrow.right.circle.fill",
+                                BigButton(title: model.busy ? "连接中…" : "打开",
+                                          systemImage: "arrow.right.circle.fill",
                                           enabled: !model.busy) {
                                     focus = false
                                     Task { await model.connect() }
                                 }
-                                BigButton(title: "鎭㈠榛樿", style: .secondary) {
+                                BigButton(title: "恢复默认", style: .secondary) {
                                     model.resetAddress()
                                 }
                             }
@@ -108,7 +110,7 @@ struct ConnectView: View {
                         }
                     }
 
-                    Text("榛樿鍦板潃 https://zhongjilx.loca.lt锛堢數鑴戜笂銆屾墜鏈虹増銆嶉〉绛炬樉绀虹殑鍏綉鍦板潃锛夈€俓n鍚屼竴涓?Wi-Fi 涓嬩篃鍙互濉數鑴戠殑灞€鍩熺綉鍦板潃锛屼緥濡?http://192.168.1.8:8765锛屾洿蹇€?)
+                    Text("默认地址 https://zhongjilx.loca.lt（电脑上「手机版」页签显示的公网地址）。\n同一个 Wi-Fi 下也可以填电脑的局域网地址，例如 http://192.168.1.8:8765，更快。")
                         .font(.system(size: 12))
                         .foregroundStyle(Color.textSub)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,7 +124,7 @@ struct ConnectView: View {
     }
 }
 
-// MARK: - 鎴浘鏍稿
+// MARK: - 截图核对
 
 struct ScreenshotView: View {
     @Environment(\.dismiss) private var dismiss
@@ -136,11 +138,11 @@ struct ScreenshotView: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: .infinity)
             }
-            .navigationTitle("椤甸潰鎴浘")
+            .navigationTitle("页面截图")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("鍏抽棴") { dismiss() }
+                    Button("关闭") { dismiss() }
                 }
             }
         }
