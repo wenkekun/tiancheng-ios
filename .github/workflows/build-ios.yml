@@ -1,4 +1,4 @@
-name: Build iOS app (unsigned IPA)
+﻿name: Build iOS app (unsigned IPA)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-13
     timeout-minutes: 40
 
     steps:
