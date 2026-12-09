@@ -125,6 +125,19 @@ enum APIError: LocalizedError {
 
 // MARK: - 全局状态
 
+/// 不跟随 303 跳转，这样能直接拿到登录响应里的 Set-Cookie
+private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     @Published var address: String
@@ -141,6 +154,7 @@ final class AppModel: ObservableObject {
     private var sid: String?
 
     private let session: URLSession
+    private let loginSession: URLSession
 
     init() {
         address = UserDefaults.standard.string(forKey: "app.address") ?? defaultAddress
@@ -149,6 +163,10 @@ final class AppModel: ObservableObject {
         cfg.timeoutIntervalForRequest = 30
         cfg.timeoutIntervalForResource = 120
         session = URLSession(configuration: cfg)
+
+        let loginCfg = URLSessionConfiguration.ephemeral
+        loginCfg.timeoutIntervalForRequest = 30
+        loginSession = URLSession(configuration: loginCfg, delegate: NoRedirectDelegate(), delegateQueue: nil)
     }
 
     // MARK: 地址
@@ -195,7 +213,7 @@ final class AppModel: ObservableObject {
             let body = "pin=" + (pin.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? pin)
             req.httpBody = body.data(using: .utf8)
 
-            let (data, resp) = try await send(req)
+            let (data, resp) = try await loginSession.data(for: req)
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             let text = String(data: data, encoding: .utf8) ?? ""
 
@@ -209,8 +227,8 @@ final class AppModel: ObservableObject {
             if code == 200 && text.contains("密码不对") {
                 throw APIError.http(200, "访问密码不对")
             }
-            guard code == 200 || code == 302 || code == 303 || sid != nil else {
-                throw APIError.http(code, "登录没有成功")
+            guard sid != nil else {
+                throw APIError.http(code, "登录没有成功，检查地址和密码")
             }
 
             let st = try await fetchState()
