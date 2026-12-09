@@ -1,70 +1,60 @@
-# 添乘填报助手 · iOS 版
+# 添乘填报助手（iOS 原生 App）
 
-把电脑上「数智重机填报助手」的**手机版网页**包成一个 iPhone App：桌面有图标、全屏打开、记住登录。
+这是「数智重机助手」的**手机端程序版**（SwiftUI 原生 App，不是网页套壳）。
+
+手机上只做界面和交互；真正的填写、提交、截图识别都由你电脑上的 Python 程序
+（`E:\deepseek工作区\数智重机助手\webapp.py`）在后台执行。所以电脑要开着、程序在跑，
+手机通过公网地址（或同一 Wi-Fi 下的局域网地址）连到它。
+
+## 功能
+
+- 首页：连接状态、运行状态、电脑屏幕截图（跑批时看进度）、一键搜索车次
+- 客车添乘：模式/车型/车次、线路区间、起止时间、辆数吨数、机班、指导司机、
+  两违两失/合理化建议、10 项鉴定评分，保存 / 提交 / 截图
+- 货车添乘：日期时间、站名车次、备注，保存 / 提交
+- 设置：程序地址、访问密码、重连/断开、刷新登录
+
+## 代码结构
 
 ```
-iPhone App（WKWebView 壳）
-   └─ 打开 → https://zhongjilx.loca.lt   （= 你电脑上的「手机版」页面）
-         或 同 Wi-Fi 下 http://电脑IP:8765   （更快）
+project.yml                 # XcodeGen 工程描述（iOS 16.0，target Tiancheng）
+Sources/
+  App.swift                 # @main
+  Model.swift               # AppModel：登录/状态轮询/保存/提交/截图/刷新登录
+  Theme.swift               # 颜色、卡片、输入行、按钮等基础组件
+  RootView.swift            # 连接页、三页签主界面、截图页
+  CarWorkView.swift         # 货车添乘
+  CoachView.swift           # 客车添乘（含 10 项鉴定）
+  SettingsView.swift        # 设置
+  Info.plist                # 由 project.yml 生成
+Resources/Assets.xcassets   # App 图标（tools/make_assets.py 生成）+ 主题色
+tools/make_assets.py        # 用 Pillow 画图标
+.github/workflows/build-ios.yml  # macOS runner 上编译出未签名 ipa
 ```
 
-App 本身不含业务逻辑：**电脑上的程序必须开着**，App 只是它的手机入口。
+## 后端接口（电脑端 webapp.py 已支持）
 
-## 一、文件说明
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/login` | form `pin=xxxx`，成功返回 `sid` cookie |
+| GET | `/api/state` | `{state,message,time,values,uptime}` |
+| POST | `/api/fill` | JSON，work 或 cc 两种模式（字段见 `Model.swift`） |
+| POST | `/api/submit` | `{mode, action:"submit"\|"save"}` |
+| POST | `/api/refresh_login` | 重启成铁通登录 |
+| GET | `/api/screenshot` | 电脑当前屏幕 PNG |
 
-| 文件 | 作用 |
-| --- | --- |
-| `www/index.html` | App 打开后的连接页：填程序地址 → 全屏进入网页，地址记在本机 |
-| `capacitor.config.json` | 应用名「添乘填报助手」、包名 `com.zhongji.tiancheng` |
-| `resources/icon.png`、`splash.png` | 图标和启动图（蓝底白字「填」，可用 `make_icons.py` 重新生成） |
-| `.github/workflows/build-ios.yml` | GitHub 云端 macOS 编译，产出未签名 `.ipa` |
-| `package.json` | Capacitor 6 依赖 |
+## 编译与安装
 
-## 二、打包（在 Windows 上就能做）
+1. 把本目录推到 GitHub（仓库里已带 Actions 工作流）。
+2. Actions 在 macOS 上跑 `xcodegen generate` + `xcodebuild`，产物 `tiancheng-unsigned.ipa`
+   在 Artifacts 里下载。
+3. Windows 上用 [Sideloadly](https://sideloadly.io/) 把这个 ipa 签进 iPhone：
+   - 需要一台能装 iTunes 的 Windows 和一根数据线
+   - 免费 Apple ID 签名有效期 **7 天**，到期用 Sideloadly 重签一次即可（App 数据保留）
+   - 或在 iOS 设置里信任你的开发者证书
 
-1. **推到 GitHub**（Private 仓库也可以，Actions 有免费额度）：
+## 第一次使用
 
-```powershell
-cd E:\deepseek工作区\ios-app
-git init
-git add .
-git commit -m "init"
-git remote add origin https://github.com/你的用户名/tiancheng-ios.git
-git push -u origin main
-```
-
-2. 打开仓库 → **Actions** → `Build unsigned iOS IPA` → `Run workflow`（或等 push 自动跑），约 5–10 分钟。
-3. 运行结束后页面底部 **Artifacts** → 下载 `tiancheng-unsigned-ipa`，解压得到 `tiancheng-unsigned.ipa`。
-
-## 三、签名安装
-
-1. Windows 装 [Sideloadly](https://sideloadly.io/) 和**苹果官网版 iTunes**（不要 Microsoft Store 版）。
-2. iPhone 数据线连电脑，手机上点「信任此电脑」。
-3. Sideloadly：IPA 选 `tiancheng-unsigned.ipa`，Apple ID 填自己的，Start，输入密码 + 双重认证验证码。
-4. iPhone：设置 → 通用 → VPN与设备管理 → 信任该开发者。
-5. 桌面出现「添乘填报助手」，打开。
-
-## 四、第一次打开
-
-1. 打开 App，首页是「程序地址」输入框，默认 `https://zhongjilx.loca.lt`——以**电脑程序「手机版」页签显示的地址**为准，不一致就改掉。
-2. 点「打开」→ 进入网页 → 输入访问密码（默认 **1234**）。
-3. 之后每次打开 App 会自动跳到这个地址；想换地址：打开 App 后 1.2 秒内点一下屏幕，回到输入框改。
-
-> 同 Wi-Fi 时用局域网地址（`http://电脑IP:8765`）秒开；出门用流量时用公网地址。两个地址都能在电脑程序里看到。
-
-## 五、7 天续签（必须）
-
-免费 Apple ID 签的 App **7 天失效**。二选一：
-
-- **AltStore 自动续签（推荐）**：Windows 装 [AltServer](https://altstore.io/) + iTunes + iCloud（官网版），手机同一 Wi-Fi，AltStore 登录同一 Apple ID，之后自动后台续签。
-- **手动重签**：每 7 天用 Sideloadly 重装一次，数据保留。
-
-免费账号限制：同时最多 3 个自签 App，证书偶尔被吊销，重签即可。
-
-## 六、常见问题
-
-- **打开后白屏/连不上**：电脑程序没开，或隧道断了。电脑上「手机版」页签显示「电脑端离线」时 App 也连不上。
-- **提示「Tunnel website ahead!」**：local-tunnel 的验证页，密码填电脑程序手机版页上显示的本机公网 IP，通过一次后手机记住。
-- **登录过期**：在网页里点「刷新登录」，或回电脑点「填入页面」按提示刷新。
-- **想换应用名/包名**：改 `capacitor.config.json` 的 `appName` / `appId`，重新打包。包名一旦装上别再改，否则算新 App、要重新签名。
-- **想在 App Store 上架或免 7 天**：买 Apple Developer Program（$99/年），用 TestFlight（90 天）或 Ad Hoc 分发。
+1. 电脑上启动 `webapp.py`（保持运行），确认它显示的公网地址。
+2. 手机打开 App，填这个地址（默认 `https://zhongjilx.loca.lt`），输入访问密码（默认 `1234`）。
+3. 同 Wi-Fi 时也可以填局域网地址，例如 `http://192.168.1.8:8765`，更快更稳。
