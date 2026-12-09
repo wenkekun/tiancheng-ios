@@ -1,0 +1,13 @@
+{
+  "appId": "com.zhongji.tiancheng",
+  "appName": "添乘填报助手",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false,
+    "scheme": "tiancheng"
+  },
+  "server": {
+    "iosScheme": "capacitor"
+  }
+}
