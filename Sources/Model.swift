@@ -58,16 +58,16 @@ struct CoachDraft {
 
     var model = "FXD3J"
     var number = ""
-    var checiType = "C"
+    var checiType = "无"
     var checiNo = ""
-    var line = "兰渝线"
+    var line = ""
     var qujianA = ""
     var qujianB = ""
     var startDate = Date()
-    var startClock = "0800"
+    var startClock = ""
     var endDate = Date()
-    var endClock = "1200"
-    var liangshu = "8"
+    var endClock = ""
+    var liangshu = ""
     var zongzhong = ""
     var jichang = ""
     var crew = ""
@@ -89,7 +89,7 @@ struct CoachDraft {
             "mode": "cc",
             "model": model,
             "number": number,
-            "checi_type": checiType,
+            "checi_type": checiType == "无" ? "" : checiType,
             "checi_no": checiNo,
             "line": line,
             "qujian_a": qujianA,
@@ -144,7 +144,14 @@ private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
     }
 }
 
-@MainActor
+struct Presets: Codable, Equatable {
+    var buzu: [String] = []
+    var jianyi: [String] = []
+    var liangdian: [String] = []
+    var lines: [String] = []
+    var zhidao: [String] = []
+}
+
 final class AppModel: ObservableObject {
     @Published var address: String
     @Published var pin: String
@@ -156,6 +163,8 @@ final class AppModel: ObservableObject {
     @Published var screenshot: UIImage?
     @Published var queue: [QueuedJob] = QueueStore.shared.jobs
     @Published var syncing = false
+    @Published var presets = AppModel.cachedPresets()
+    @Published var presetsUpdated = false
     @Published var autoSubmit: Bool = UserDefaults.standard.bool(forKey: "app.autoSubmit") {
         didSet { UserDefaults.standard.set(autoSubmit, forKey: "app.autoSubmit") }
     }
@@ -208,6 +217,33 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: 连接
+
+    static func cachedPresets() -> Presets {
+        if let data = UserDefaults.standard.data(forKey: "app.presets"),
+           let p = try? JSONDecoder().decode(Presets.self, from: data) {
+            return p
+        }
+        return Presets(lines: ["兰渝线", "东环线", "襄渝线", "巴南线", "渝怀线", "沪蓉线", "高南线", "重庆枢纽"])
+    }
+
+    func fetchPresets() async {
+        do {
+            let data = try await getJSON("api/presets")
+            let p = try JSONDecoder().decode(Presets.self, from: data)
+            presets = p
+            presetsUpdated = true
+            UserDefaults.standard.set(data, forKey: "app.presets")
+        } catch {
+            // 离线时用上次缓存的
+        }
+    }
+
+    private func getJSON(_ path: String) async throws -> Data {
+        var req = URLRequest(url: try url(path))
+        req.httpMethod = "GET"
+        let (data, _) = try await send(req)
+        return data
+    }
 
     func connect() async {
         busy = true
@@ -407,22 +443,25 @@ final class AppModel: ObservableObject {
         QueueStore.shared.save(queue)
     }
 
-    /// 连上电脑后，按保存顺序一条一条填（必要时提交）
+    /// 连上电脑后，按保存顺序把「待上传」的一条一条填掉（照片先补传），填完标成已上传
     func flushQueue() async {
-        guard connected, !syncing, !queue.isEmpty else { return }
+        guard connected, !syncing, queue.contains(where: { $0.isPending }) else { return }
         syncing = true
         defer { syncing = false }
-        while let job = queue.first {
+        while let idx = queue.firstIndex(where: { $0.isPending }) {
+            let job = queue[idx]
             do {
+                if let w = job.work {
+                    try await sendQueuedPhoto(w.kaichePhoto, stage: "drive", job: job)
+                    try await sendQueuedPhoto(w.daodaPhoto, stage: "arrive", job: job)
+                }
                 let data = try await postJSON("api/fill", body: job.payload)
                 if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                    let ok = obj["ok"] as? Bool, ok == false {
                     throw APIError.http(200, (obj["error"] as? String) ?? "填入失败")
                 }
                 let finished = await waitUntilDone()
-                if !finished {
-                    throw APIError.network("等待电脑端完成超时")
-                }
+                if !finished { throw APIError.network("等待电脑端完成超时") }
                 if jobState == "error" {
                     throw APIError.http(200, jobMessage.isEmpty ? "电脑端填写出错" : jobMessage)
                 }
@@ -430,8 +469,14 @@ final class AppModel: ObservableObject {
                     _ = try await postJSON("api/submit", body: ["mode": job.mode, "action": "submit"])
                     try? await Task.sleep(nanoseconds: 800_000_000)
                 }
-                queue.removeFirst()
-                QueueStore.shared.save(queue)
+                if let i = queue.firstIndex(where: { $0.id == job.id }) {
+                    queue[i].state = "done"
+                    QueueStore.shared.save(queue)
+                }
+                if let w = job.work {
+                    if let n = w.kaichePhoto { PhotoStore.remove(n) }
+                    if let n = w.daodaPhoto { PhotoStore.remove(n) }
+                }
                 jobMessage = "已上传：\(job.summary)"
             } catch {
                 errorText = "待上传的「\(job.summary)」失败：" + message(for: error)
@@ -440,6 +485,25 @@ final class AppModel: ObservableObject {
         }
     }
 
+    private static func dashDate(_ s: String) -> String {
+        guard s.count == 8 else { return s }
+        let y = s.prefix(4)
+        let mo = s.dropFirst(4).prefix(2)
+        let da = s.dropFirst(6).prefix(2)
+        return "\(y)-\(mo)-\(da)"
+    }
+
+    private func sendQueuedPhoto(_ name: String?, stage: String, job: QueuedJob) async throws {
+        guard let name, let data = PhotoStore.load(name) else { return }
+        guard let w = job.work else { return }
+        let station = stage == "drive" ? w.kaicheStation : w.daodaStation
+        let train = stage == "drive" ? w.kaicheCheci : w.daodaCheci
+        let clock = stage == "drive" ? w.kaicheClock : w.daodaClock
+        let date = stage == "drive" ? w.kaicheDate : w.daodaDate
+        let when = "\(Self.dashDate(date)) \(WorkSnapshot.clockText(clock))"
+        _ = try await uploadPhoto(data, stage: stage, station: station, train: train,
+                                  dep: w.kaicheCheci, arr: w.daodaCheci, when: when)
+    }
     func refreshLogin() async {
         busy = true
         errorText = nil
@@ -510,3 +574,4 @@ final class AppModel: ObservableObject {
         return error.localizedDescription
     }
 }
+

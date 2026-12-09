@@ -1,9 +1,19 @@
 import SwiftUI
 
+/// 电子添乘簿（客车添乘）
 struct CoachView: View {
     @EnvironmentObject private var model: AppModel
     @State private var draft = CoachDraft()
     @State private var showShot = false
+    @State private var showRecords = false
+
+    private var lineOptions: [String] {
+        model.presets.lines.isEmpty ? CoachDraft.lines : model.presets.lines
+    }
+
+    private var coachJobs: [QueuedJob] {
+        model.queue.filter { $0.kind == "cc" }
+    }
 
     var body: some View {
         NavigationStack {
@@ -11,151 +21,101 @@ struct CoachView: View {
                 VStack(spacing: 14) {
                     StatusBanner(state: model.jobState, message: model.jobMessage)
 
-                    Card(title: "机车与车次") {
-                        Picker("机车型号", selection: $draft.model) {
-                            ForEach(CoachDraft.models, id: \.self) { Text($0) }
-                        }
-                        .pickerStyle(.segmented)
+                    Card(title: nil) {
+                        VStack(spacing: 12) {
+                            SegmentRow(title: "机车型号", value: $draft.model, options: CoachDraft.models)
 
-                        FieldRow(title: "车号", text: $draft.number,
-                                 placeholder: "4 位数字，如 0028",
-                                 keyboard: .numberPad, limit: 4)
+                            FieldRow(title: "车号（4 位数字）", text: $draft.number,
+                                     placeholder: "如 0028", keyboard: .numberPad, limit: 4)
 
-                        HStack(spacing: 8) {
-                            Text("车次").font(.system(size: 14)).foregroundStyle(Color.textMain)
-                            Spacer(minLength: 8)
-                            Picker("", selection: $draft.checiType) {
-                                ForEach(CoachDraft.checiTypes, id: \.self) { Text($0) }
+                            SelectRow(title: "车次种类", value: draft.checiType == "无" ? "无" : draft.checiType,
+                                      options: CoachDraft.checiTypes) { draft.checiType = $0 }
+
+                            FieldRow(title: "车次编号（1~5 位数字）", text: $draft.checiNo,
+                                     placeholder: "如 1234", keyboard: .numberPad, limit: 5)
+
+                            SelectRow(title: "线别", value: draft.line, options: lineOptions) { draft.line = $0 }
+
+                            HStack(spacing: 8) {
+                                FieldRow(title: "区间起点（≤6 字）", text: $draft.qujianA,
+                                         placeholder: "如 重庆北", limit: 6)
+                                FieldRow(title: "区间终点（≤6 字）", text: $draft.qujianB,
+                                         placeholder: "如 成都东", limit: 6)
                             }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
-                            TextField("4 位编号", text: $draft.checiNo)
-                                .multilineTextAlignment(.trailing)
-                                .keyboardType(.numberPad)
-                                .font(.system(size: 15))
-                                .frame(maxWidth: 110)
-                                .onChange(of: draft.checiNo) { v in
-                                    if v.count > 5 { draft.checiNo = String(v.prefix(5)) }
-                                }
-                        }
-                        .padding(.vertical, 2)
-                        Divider().overlay(Color.cardLine)
-                        Text("例如 种类 C + 编号 1234 = C1234；种类选「无」就只填编号")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.textSub)
-                    }
 
-                    Card(title: "运行") {
-                        HStack(spacing: 8) {
-                            Text("线别").font(.system(size: 14)).foregroundStyle(Color.textMain)
-                            Spacer(minLength: 8)
-                            Picker("", selection: $draft.line) {
-                                ForEach(CoachDraft.lines, id: \.self) { Text($0) }
+                            dateClockRow(title: "开始", date: $draft.startDate, clock: $draft.startClock)
+                            dateClockRow(title: "结束", date: $draft.endDate, clock: $draft.endClock)
+
+                            HStack(spacing: 8) {
+                                FieldRow(title: "辆数", text: $draft.liangshu,
+                                         placeholder: "如 8", keyboard: .numberPad, limit: 3)
+                                FieldRow(title: "总重", text: $draft.zongzhong,
+                                         placeholder: "如 480", keyboard: .decimalPad, limit: 6)
+                                FieldRow(title: "计长", text: $draft.jichang,
+                                         placeholder: "如 24.5", keyboard: .decimalPad, limit: 6)
                             }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
-                        }
-                        .padding(.vertical, 2)
-                        Divider().overlay(Color.cardLine)
 
-                        HStack(spacing: 8) {
-                            Text("区间").font(.system(size: 14)).foregroundStyle(Color.textMain)
-                            Spacer(minLength: 8)
-                            TextField("起点", text: $draft.qujianA)
-                                .multilineTextAlignment(.trailing)
-                                .font(.system(size: 15))
-                                .onChange(of: draft.qujianA) { v in
-                                    if v.count > 6 { draft.qujianA = String(v.prefix(6)) }
-                                }
-                            Text("-").foregroundStyle(Color.textSub)
-                            TextField("终点", text: $draft.qujianB)
-                                .multilineTextAlignment(.trailing)
-                                .font(.system(size: 15))
-                                .onChange(of: draft.qujianB) { v in
-                                    if v.count > 6 { draft.qujianB = String(v.prefix(6)) }
-                                }
-                        }
-                        .padding(.vertical, 2)
-                        Divider().overlay(Color.cardLine)
+                            FieldRow(title: "机班（两人，逗号隔开）", text: $draft.crew,
+                                     placeholder: "如 刘安康,唐仁尧")
 
-                        DateTimeRow(title: "开始", date: $draft.startDate, clock: $draft.startClock)
-                        DateTimeRow(title: "结束", date: $draft.endDate, clock: $draft.endClock)
-
-                        FieldRow(title: "辆数", text: $draft.liangshu, placeholder: "如 8", keyboard: .numberPad)
-                        FieldRow(title: "总重", text: $draft.zongzhong, placeholder: "如 480", keyboard: .decimalPad)
-                        FieldRow(title: "计长", text: $draft.jichang, placeholder: "如 24.5", keyboard: .decimalPad)
-                    }
-
-                    Card(title: "机班") {
-                        FieldRow(title: "司机", text: $draft.crew,
-                                 placeholder: "姓名，逗号隔开：刘安康,唐仁尧")
-                        HStack(spacing: 8) {
-                            Text("本指导组添乘").font(.system(size: 14)).foregroundStyle(Color.textMain)
-                            Spacer(minLength: 8)
-                            Picker("", selection: $draft.zhidao) {
-                                Text("是").tag("是")
-                                Text("否").tag("否")
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.segmented)
-                            .frame(width: 120)
-                        }
-                        .padding(.vertical, 2)
-                        Divider().overlay(Color.cardLine)
-                        Text("按电脑上的配班表匹配工号，名字要和表里一致")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.textSub)
-                    }
-
-                    Card(title: "文字与评分") {
-                        multiline("存在不足", text: $draft.buzu, placeholder: "可留空；勾选停车对标时会自动补一句误差")
-                        multiline("改进建议", text: $draft.jianyi, placeholder: "可留空")
-                        multiline("值乘亮点", text: $draft.liangdian, placeholder: "可留空")
-                        Text("勾选 = 该项扣一颗星（默认全部满星）")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.textSub)
-                        FlowChips(items: CoachDraft.rateItems, selected: draft.deduct) { item in
-                            if draft.deduct.contains(item) { draft.deduct.remove(item) }
-                            else { draft.deduct.insert(item) }
+                            SegmentRow(title: "是否本指导组添乘", value: $draft.zhidao, options: ["是", "否"])
                         }
                     }
 
-                    VStack(spacing: 10) {
-                        BigButton(title: "存到手机（离线也能用）",
-                                  systemImage: "tray.and.arrow.down.fill",
-                                  style: .secondary) {
-                            model.enqueue(coach: draft)
+                    Card(title: nil) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            presetBlock(title: "存在不足", text: $draft.buzu,
+                                        options: model.presets.buzu,
+                                        placeholder: "点下面「选一条加入」，可加多条")
+                            presetBlock(title: "改进建议", text: $draft.jianyi,
+                                        options: model.presets.jianyi,
+                                        placeholder: "点下面「选一条加入」，可加多条")
+                            presetBlock(title: "值乘亮点", text: $draft.liangdian,
+                                        options: model.presets.liangdian,
+                                        placeholder: "点下面「选一条加入」，可加多条")
                         }
+                    }
 
-                        if model.connected {
-                            BigButton(title: model.busy ? "处理中…" : "立即填到电脑",
-                                      systemImage: "square.and.arrow.down",
-                                      enabled: !model.busy) {
-                                Task { await model.fill(draft.payload) }
+                    Card(title: nil) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text("评分")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Color.textSub)
+                                Spacer()
+                                Text(draft.deduct.isEmpty
+                                     ? "10 项 · 默认满分 10 星"
+                                     : "已扣 \(draft.deduct.count) 项 · 其余满星")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Color.textSub)
                             }
-                            HStack(spacing: 10) {
-                                BigButton(title: "查看页面", systemImage: "eye", style: .secondary) {
-                                    Task {
-                                        await model.loadScreenshot(mode: "cc")
-                                        showShot = model.screenshot != nil
+                            Text("有不足的项点勾一下，该项扣一颗星")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color.textSub)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+                                ForEach(CoachDraft.rateItems, id: \.self) { item in
+                                    Button {
+                                        if draft.deduct.contains(item) { draft.deduct.remove(item) }
+                                        else { draft.deduct.insert(item) }
+                                    } label: {
+                                        Text(draft.deduct.contains(item) ? "\(item) 9★" : "\(item) 10★")
+                                            .font(.system(size: 12, weight: draft.deduct.contains(item) ? .semibold : .regular))
+                                            .foregroundStyle(draft.deduct.contains(item) ? Color.danger : Color.textMain)
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 8)
+                                            .background(draft.deduct.contains(item) ? Color.danger.opacity(0.10) : Color.pageBG)
+                                            .clipShape(Capsule())
                                     }
-                                }
-                                BigButton(title: "暂存", systemImage: "tray.and.arrow.down", style: .secondary) {
-                                    Task { await model.submit(mode: "cc", action: "save") }
+                                    .buttonStyle(.plain)
                                 }
                             }
-                            BigButton(title: "提交", systemImage: "paperplane.fill", style: .ghost) {
-                                Task { await model.submit(mode: "cc", action: "submit") }
-                            }
-                            Text("提交前先「查看页面」核对一遍，签认情况程序自动选「认可」。")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Color.textSub)
-                        } else {
-                            Text("现在没连电脑：点上面「存到手机」，连上后会自动按顺序上传并填写。")
+                            Text("勾「停车对标」时，存在不足里自动补「营业站对标不准，误差 X.X 米」（0.5~1.8 随机），与电脑版一致。")
                                 .font(.system(size: 11))
                                 .foregroundStyle(Color.textSub)
                         }
                     }
+
+                    recordsCard
 
                     if let err = model.errorText {
                         Text(err)
@@ -163,63 +123,190 @@ struct CoachView: View {
                             .foregroundStyle(.red)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
+
+                    HStack(spacing: 8) {
+                        Button {
+                            Task {
+                                await model.loadScreenshot(mode: "cc")
+                                showShot = model.screenshot != nil
+                            }
+                        } label: {
+                            Label("看页面", systemImage: "eye")
+                                .font(.system(size: 12))
+                        }
+                        Spacer()
+                        Text("程序只填不点提交，核对后再自己提交")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.textSub)
+                    }
+                    .padding(.horizontal, 4)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
+                .padding(.bottom, 96)
             }
             .background(Color.pageBG.ignoresSafeArea())
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("客车添乘")
+            .navigationTitle("电子添乘簿")
             .navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom) { bottomBar }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        Task { await model.refreshLogin() }
-                    } label: {
-                        Label("刷新登录", systemImage: "arrow.clockwise")
+                    Button("清空") {
+                        let keepModel = draft.model
+                        let keepLine = draft.line
+                        let keepCrew = draft.crew
+                        draft = CoachDraft()
+                        draft.model = keepModel
+                        draft.line = keepLine
+                        draft.crew = keepCrew
                     }
+                    .font(.system(size: 13))
                 }
             }
             .sheet(isPresented: $showShot) {
                 if let img = model.screenshot { ScreenshotView(image: img) }
             }
-        }
-    }
-
-    private func multiline(_ title: String, text: Binding<String>, placeholder: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 14)).foregroundStyle(Color.textMain)
-            ZStack(alignment: .topLeading) {
-                if text.wrappedValue.isEmpty {
-                    Text(placeholder)
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color.textSub.opacity(0.7))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 8)
+            .sheet(isPresented: $showRecords) {
+                RecordsView(kind: "cc").environmentObject(model)
+            }
+            .task {
+                loadMemory()
+                if model.address.isEmpty == false, !model.connected {
+                    await model.connect()
                 }
-                TextEditor(text: text)
-                    .font(.system(size: 14))
-                    .frame(height: 66)
-                    .scrollContentBackground(.hidden)
-                    .background(Color.pageBG)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                await model.fetchPresets()
             }
-            Divider().overlay(Color.cardLine)
+            .onChange(of: draft.model) { v in UserDefaults.standard.set(v, forKey: "coach.model") }
+            .onChange(of: draft.line) { v in UserDefaults.standard.set(v, forKey: "coach.line") }
+            .onChange(of: draft.crew) { v in UserDefaults.standard.set(v, forKey: "coach.crew") }
+            .onChange(of: model.connected) { connected in
+                if connected { Task { await model.flushQueue() } }
+            }
         }
     }
-}
 
-// 自动换行的标签流
-struct FlowChips: View {
-    let items: [String]
-    let selected: Set<String>
-    let onTap: (String) -> Void
+    // MARK: 组件
 
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 8)], spacing: 8) {
-            ForEach(items, id: \.self) { item in
-                Chip(text: item, selected: selected.contains(item)) { onTap(item) }
+    @ViewBuilder
+    private func dateClockRow(title: String, date: Binding<Date>, clock: Binding<String>) -> some View {
+        HStack(spacing: 8) {
+            Text("\(title)日期")
+                .font(.system(size: 14))
+                .foregroundStyle(Color.textMain)
+                .frame(width: 72, alignment: .leading)
+            DatePicker("", selection: date, displayedComponents: .date)
+                .labelsHidden()
+                .environment(\.locale, Locale(identifier: "zh_CN"))
+            ClockField(clock: clock)
+                .frame(width: 78)
+        }
+    }
+
+    @ViewBuilder
+    private func presetBlock(title: String, text: Binding<String>,
+                             options: [String], placeholder: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TextAreaRow(title: title, text: text, placeholder: placeholder, minHeight: 60)
+            Menu {
+                if options.isEmpty {
+                    Text("电脑上还没设预设")
+                } else {
+                    ForEach(options, id: \.self) { opt in
+                        Button(opt) { append(opt, to: text) }
+                    }
+                }
+            } label: {
+                Text("+ 选一条加入")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.brand)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.brand.opacity(0.10))
+                    .clipShape(Capsule())
             }
         }
+    }
+
+    private func append(_ text: String, to binding: Binding<String>) {
+        let cur = binding.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        binding.wrappedValue = cur.isEmpty ? text : cur + "；" + text
+        if text.contains("停车对标") || text.contains("营业站对标") {
+            // 「停车对标」扣星时电脑端会自动补误差句，这里不重复补
+        }
+    }
+
+    // MARK: 记录
+
+    private var recordsCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("记录")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.textSub)
+                Spacer()
+                Button { showRecords = true } label: {
+                    Text("共 \(coachJobs.count) 条 ›")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.brand)
+                }
+                .buttonStyle(.plain)
+            }
+            if coachJobs.isEmpty {
+                Text("还没有记录。填好点「存到手机」会出现在这里。")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.textSub)
+            } else {
+                ForEach(coachJobs.prefix(3)) { job in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(job.summary)
+                                .font(.system(size: 14, weight: .semibold))
+                                .lineLimit(1)
+                            Text(job.subtitle)
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color.textSub)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        StatusPill(text: job.stateText, color: job.isPending ? Color.warn : Color.ok)
+                    }
+                    if job.id != coachJobs.prefix(3).last?.id {
+                        Divider().opacity(0.5)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(Color.cardBG)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    // MARK: 底部
+
+    private var bottomBar: some View {
+        HStack(spacing: 8) {
+            BigButton(title: "存到手机", systemImage: "tray.and.arrow.down", style: .secondary) {
+                model.enqueue(coach: draft)
+            }
+            BigButton(title: model.busy ? "处理中…" : "填到电脑",
+                      systemImage: "square.and.arrow.down", enabled: !model.busy) {
+                Task { await model.fill(draft.payload) }
+            }
+            BigButton(title: "新建一条", systemImage: "plus", style: .ghost) {
+                draft = CoachDraft()
+                loadMemory()
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial)
+    }
+
+    private func loadMemory() {
+        let d = UserDefaults.standard
+        if let m = d.string(forKey: "coach.model"), CoachDraft.models.contains(m) { draft.model = m }
+        if let l = d.string(forKey: "coach.line"), !l.isEmpty { draft.line = l }
+        if let c = d.string(forKey: "coach.crew"), !c.isEmpty { draft.crew = c }
     }
 }

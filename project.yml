@@ -1,4 +1,4 @@
-﻿name: Tiancheng
+name: Tiancheng
 options:
   bundleIdPrefix: com.zhongji
   deploymentTarget:
@@ -7,8 +7,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "1.3.0"
+    CURRENT_PROJECT_VERSION: "4"
     SWIFT_VERSION: "5.0"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 
@@ -36,13 +36,15 @@ targets:
       path: Sources/Info.plist
       properties:
         CFBundleDisplayName: 添乘填报助手
-        CFBundleShortVersionString: "1.2.0"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "1.3.0"
+        CFBundleVersion: "4"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIUserInterfaceStyle: Light
         NSLocalNetworkUsageDescription: 需要访问局域网，才能连接同一 Wi-Fi 下电脑上的填报程序。
+        NSCameraUsageDescription: 拍开到达照片，识别照片上的时间自动填好。
+        NSPhotoLibraryUsageDescription: 从相册选开到达照片，识别照片上的时间自动填好。
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsLocalNetworking: true

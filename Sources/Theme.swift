@@ -1,4 +1,4 @@
-import SwiftUI
+﻿import SwiftUI
 import UIKit
 
 // MARK: - 颜色
@@ -24,6 +24,7 @@ extension Color {
     static let ok = Color(hex: 0x27AE60)
     static let warn = Color(hex: 0xE67E22)
     static let bad = Color(hex: 0xE74C3C)
+    static let danger = Color(hex: 0xE5484D)
 }
 
 // MARK: - 卡片
@@ -236,5 +237,105 @@ struct Chip: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 选择行 / 分段控件 / 多行文字
+
+struct SelectRow: View {
+    let title: String
+    var value: String
+    var placeholder: String = "请选择"
+    var options: [String]
+    var onPick: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 14))
+                .foregroundStyle(Color.textMain)
+            Menu {
+                ForEach(options, id: \.self) { opt in
+                    Button(opt) { onPick(opt) }
+                }
+            } label: {
+                HStack {
+                    Text(value.isEmpty ? placeholder : value)
+                        .font(.system(size: 15))
+                        .foregroundStyle(value.isEmpty ? Color.textSub : Color.textMain)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.textSub)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 11)
+                .background(Color.pageBG)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+        }
+    }
+}
+
+struct SegmentRow: View {
+    let title: String
+    @Binding var value: String
+    var options: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 14))
+                .foregroundStyle(Color.textMain)
+            HStack(spacing: 0) {
+                ForEach(options, id: \.self) { opt in
+                    Button {
+                        value = opt
+                    } label: {
+                        Text(opt)
+                            .font(.system(size: 15, weight: value == opt ? .semibold : .regular))
+                            .foregroundStyle(value == opt ? Color.white : Color.textMain)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 38)
+                            .background(value == opt ? Color.brand : Color.clear)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .background(Color.pageBG)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+    }
+}
+
+struct TextAreaRow: View {
+    let title: String
+    @Binding var text: String
+    var placeholder: String = ""
+    var minHeight: CGFloat = 74
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 14))
+                .foregroundStyle(Color.textMain)
+            ZStack(alignment: .topLeading) {
+                if text.isEmpty {
+                    Text(placeholder)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Color.textSub)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                }
+                TextEditor(text: $text)
+                    .font(.system(size: 14))
+                    .scrollContentBackground(.hidden)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .frame(minHeight: minHeight)
+            }
+            .background(Color.pageBG)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
     }
 }

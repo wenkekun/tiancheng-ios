@@ -1,4 +1,4 @@
-import UIKit
+﻿import UIKit
 import SwiftUI
 
 struct RootView: View {
@@ -22,7 +22,7 @@ struct MainTabView: View {
                 CarWorkView()
                     .tabItem { Label("车上工作", systemImage: "train.side.front.car") }
                 CoachView()
-                    .tabItem { Label("客车添乘", systemImage: "tram.fill") }
+                    .tabItem { Label("电子添乘簿", systemImage: "tram.fill") }
                 SettingsView()
                     .tabItem { Label("设置", systemImage: "gearshape") }
             }

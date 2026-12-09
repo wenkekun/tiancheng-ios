@@ -3,6 +3,8 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
 
+    private var pendingJobs: [QueuedJob] { model.queue.filter { $0.isPending } }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -20,25 +22,25 @@ struct SettingsView: View {
                                 model.disconnect()
                             }
                         }
-                        Text("地址在电脑上「数智重机填报助手 → 手机版」页签里；公网访问已关闭，出门在外连不上是正常的。")
+                        Text("地址在电脑上「数智重机填报助手 → 手机版」页签里；只走局域网，出门在外连不上是正常的。")
                             .font(.system(size: 11))
                             .foregroundStyle(Color.textSub)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    Card(title: "待上传（\(model.queue.count) 条）") {
-                        if model.queue.isEmpty {
-                            Text("没有待上传的记录。没连电脑时点「存到手机」，会先存在这里。")
+                    Card(title: "待上传（\(pendingJobs.count) 条）") {
+                        if pendingJobs.isEmpty {
+                            Text("没有待上传的记录。没连电脑时点「存到手机」，会先存在手机里，连上自动补传。")
                                 .font(.system(size: 13))
                                 .foregroundStyle(Color.textSub)
                                 .fixedSize(horizontal: false, vertical: true)
                         } else {
-                            ForEach(model.queue) { job in
+                            ForEach(pendingJobs) { job in
                                 HStack(spacing: 8) {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(job.title)
+                                        Text(job.summary)
                                             .font(.system(size: 13, weight: .semibold))
-                                        Text(job.summary + (job.action == "submit" ? " · 自动提交" : " · 只填写"))
+                                        Text(job.subtitle)
                                             .font(.system(size: 11))
                                             .foregroundStyle(Color.textSub)
                                             .lineLimit(1)
@@ -67,22 +69,18 @@ struct SettingsView: View {
                                 }
                             }
                             if !model.connected {
-                                Text("连上电脑后会自动上传。").font(.system(size: 11))
+                                Text("连上电脑后会自动按顺序上传并填写。")
+                                    .font(.system(size: 11))
                                     .foregroundStyle(Color.textSub)
                             }
                         }
                     }
 
-                    Card(title: "上传时") {
-                        Toggle(isOn: $model.autoSubmit) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("上传后自动提交").font(.system(size: 14))
-                                Text("关：只填好，等你自己核对再提交（推荐）")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(Color.textSub)
-                            }
-                        }
-                        .tint(Color.brand)
+                    Card(title: "说明") {
+                        Text("两页都只「填好」不自动提交：填到电脑后请核对页面，确认无误再自己点提交。记录存在手机里，杀后台也不会丢。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.textSub)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
                     Card(title: "关于") {
@@ -95,19 +93,19 @@ struct SettingsView: View {
                         }
                         Divider().overlay(Color.cardLine)
                         HStack {
-                            Text("电脑端任务").font(.system(size: 14))
+                            Text("记录总数").font(.system(size: 14))
                             Spacer()
-                            Text(model.jobState).font(.system(size: 14, weight: .semibold))
+                            Text("\(model.queue.count) 条").font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(Color.textSub)
                         }
                         Divider().overlay(Color.cardLine)
-                        Text("这个 App 是手机上操作「数智重机填报助手」的原生界面：填写和提交都由你电脑上的程序在后台执行，所以电脑要开着、程序在运行、手机和电脑在同一个 Wi-Fi。")
+                        Text("这个 App 是手机上操作「数智重机填报助手」的原生界面：填写由你电脑上的程序在后台执行，所以电脑要开着、程序在运行、手机和电脑在同一个 Wi-Fi。")
                             .font(.system(size: 12))
                             .foregroundStyle(Color.textSub)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    Text("添乘填报助手 1.1.0")
+                    Text("添乘填报助手 1.3.0")
                         .font(.system(size: 12))
                         .foregroundStyle(Color.textSub)
                         .padding(.top, 6)

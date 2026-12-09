@@ -6,13 +6,15 @@ struct WorkSnapshot: Codable, Equatable {
     var gonghao = ""
     var remark = ""
     var kaicheDate = ""
-    var kaicheClock = "0800"
+    var kaicheClock = ""
     var kaicheStation = ""
     var kaicheCheci = ""
     var daodaDate = ""
-    var daodaClock = "1200"
+    var daodaClock = ""
     var daodaStation = ""
     var daodaCheci = ""
+    var kaichePhoto: String? = nil
+    var daodaPhoto: String? = nil
 
     var payload: [String: Any] {
         [
@@ -31,16 +33,30 @@ struct WorkSnapshot: Codable, Equatable {
     }
 
     var summary: String {
+        let no = kaicheCheci.isEmpty ? (daodaCheci.isEmpty ? "车上工作" : daodaCheci) : kaicheCheci
         let a = kaicheStation.isEmpty ? "?" : kaicheStation
         let b = daodaStation.isEmpty ? "?" : daodaStation
-        let t = WorkSnapshot.clockText(kaicheClock)
-        return "车上工作 \(a)→\(b) \(t)"
+        return "\(no) · \(a) → \(b)"
+    }
+
+    var subtitle: String {
+        let d1 = WorkSnapshot.shortDate(kaicheDate)
+        let d2 = WorkSnapshot.shortDate(daodaDate)
+        let day = d1 == d2 ? d1 : "\(d1)→\(d2)"
+        let photos = [kaichePhoto, daodaPhoto].compactMap { $0 }.count
+        return "\(day) \(WorkSnapshot.clockText(kaicheClock)) → \(WorkSnapshot.clockText(daodaClock)) · \(photos) 张照片"
     }
 
     static func clockText(_ s: String) -> String {
-        guard s.count == 4 else { return s }
+        guard s.count == 4 else { return s.isEmpty ? "--:--" : s }
         let i = s.index(s.startIndex, offsetBy: 2)
         return "\(s[..<i]):\(s[i...])"
+    }
+
+    static func shortDate(_ s: String) -> String {
+        // 2026-12-10 -> 12-10
+        guard s.count == 10 else { return s }
+        return String(s.suffix(5))
     }
 }
 
@@ -56,7 +72,9 @@ extension WorkDraft {
             daodaDate: WorkDraft.ymd(daodaDate),
             daodaClock: daodaClock,
             daodaStation: daodaStation,
-            daodaCheci: daodaCheci
+            daodaCheci: daodaCheci,
+            kaichePhoto: kaichePhoto,
+            daodaPhoto: daodaPhoto
         )
     }
 }
@@ -66,14 +84,14 @@ struct CoachSnapshot: Codable, Equatable {
     var number = ""
     var checiType = "C"
     var checiNo = ""
-    var line = "兰渝线"
+    var line = ""
     var qujianA = ""
     var qujianB = ""
     var startDate = ""
-    var startClock = "0800"
+    var startClock = ""
     var endDate = ""
-    var endClock = "1200"
-    var liangshu = "8"
+    var endClock = ""
+    var liangshu = ""
     var zongzhong = ""
     var jichang = ""
     var crew = ""
@@ -110,9 +128,16 @@ struct CoachSnapshot: Codable, Equatable {
     }
 
     var summary: String {
-        let who = crew.isEmpty ? "?" : crew
-        let no = checiNo.isEmpty ? (number.isEmpty ? "" : number) : checiNo
-        return "客车添乘 \(who) \(checiType)\(no)"
+        let name = model.isEmpty ? "电子添乘簿" : model
+        let no = checiNo.isEmpty ? (number.isEmpty ? "" : number) : checiType + checiNo
+        return no.isEmpty ? "\(name) 添乘" : "\(name) · \(no)"
+    }
+
+    var subtitle: String {
+        let a = qujianA.isEmpty ? "?" : qujianA
+        let b = qujianB.isEmpty ? "?" : qujianB
+        let n = deduct.count
+        return "\(a) → \(b) · \(WorkSnapshot.shortDate(startDate)) \(WorkSnapshot.clockText(startClock))\(n > 0 ? " · 扣 \(n) 星" : "")"
     }
 }
 
@@ -143,25 +168,32 @@ extension CoachDraft {
     }
 }
 
-// MARK: - 待上传队列
+// MARK: - 记录（含待上传 / 已上传）
 
 struct QueuedJob: Codable, Identifiable, Equatable {
     var id = UUID().uuidString
     var kind = "work"          // work / cc
     var action = "save"        // save / submit
+    var state = "pending"      // pending / done
     var createdAt = Date()
     var work: WorkSnapshot? = nil
     var coach: CoachSnapshot? = nil
 
-    var title: String { kind == "work" ? "车上工作" : "客车添乘" }
+    var title: String { kind == "work" ? "车上工作" : "电子添乘簿" }
     var summary: String {
         if kind == "work" { return work?.summary ?? "车上工作" }
-        return coach?.summary ?? "客车添乘"
+        return coach?.summary ?? "电子添乘簿"
     }
+    var subtitle: String {
+        if kind == "work" { return work?.subtitle ?? "" }
+        return coach?.subtitle ?? ""
+    }
+    var stateText: String { state == "done" ? "已上传" : "待上传" }
     var payload: [String: Any] {
         kind == "work" ? (work?.payload ?? [:]) : (coach?.payload ?? [:])
     }
     var mode: String { kind == "work" ? "work" : "cc" }
+    var isPending: Bool { state != "done" }
 }
 
 final class QueueStore {
@@ -172,7 +204,7 @@ final class QueueStore {
 
     private init() {
         let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        fileURL = dir.appendingPathComponent("pending-jobs.json")
+        fileURL = dir.appendingPathComponent("jobs.json")
         load()
     }
 
@@ -184,10 +216,12 @@ final class QueueStore {
     }
 
     func save(_ newJobs: [QueuedJob]) {
-        jobs = newJobs
+        var keep = newJobs
+        if keep.count > 200 { keep = Array(keep.prefix(200)) }
+        jobs = keep
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
-        if let data = try? enc.encode(newJobs) {
+        if let data = try? enc.encode(keep) {
             try? data.write(to: fileURL, options: .atomic)
         }
     }
