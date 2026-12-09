@@ -1,4 +1,4 @@
-﻿name: Tiancheng
+name: Tiancheng
 options:
   bundleIdPrefix: com.zhongji
   deploymentTarget:
@@ -35,14 +35,15 @@ targets:
     info:
       path: Sources/Info.plist
       properties:
-        CFBundleDisplayName: 娣讳箻濉姤鍔╂墜
+        CFBundleDisplayName: 添乘填报助手
         CFBundleShortVersionString: "1.1.0"
         CFBundleVersion: "2"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIUserInterfaceStyle: Light
-        NSLocalNetworkUsageDescription: 闇€瑕佽闂眬鍩熺綉锛屾墠鑳借繛鎺ュ悓涓€ Wi-Fi 涓嬬數鑴戜笂鐨勫～鎶ョ▼搴忋€?        NSAppTransportSecurity:
+        NSLocalNetworkUsageDescription: 需要访问局域网，才能连接同一 Wi-Fi 下电脑上的填报程序。
+        NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsLocalNetworking: true
         ITSAppUsesNonExemptEncryption: false
