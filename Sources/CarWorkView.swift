@@ -156,7 +156,7 @@ struct CarWorkView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Color.textSub)
             } else {
-                ForEach(workJobs.prefix(3)) { job in
+                ForEach(Array(workJobs.prefix(3))) { job in
                     HStack(alignment: .center, spacing: 8) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(job.summary)
@@ -435,10 +435,13 @@ struct StatusPill: View {
     }
 }
 
+extension QueuedJob {
+    var stateColor: Color { isPending ? Color.warn : Color.ok }
+}
+
 /// 相机拍照（模拟器没有相机，会回退到相册入口）
 struct CameraPicker: UIViewControllerRepresentable {
     var onImage: (UIImage) -> Void
-    @Environment(\.dismiss) private var dismiss
 
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let picker = UIImagePickerController()
@@ -460,11 +463,11 @@ struct CameraPicker: UIViewControllerRepresentable {
             if let img = info[.originalImage] as? UIImage {
                 parent.onImage(img)
             }
-            parent.dismiss()
+            picker.dismiss(animated: true)
         }
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-            parent.dismiss()
+            picker.dismiss(animated: true)
         }
     }
 }

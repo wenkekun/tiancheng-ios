@@ -257,7 +257,7 @@ struct CoachView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Color.textSub)
             } else {
-                ForEach(coachJobs.prefix(3)) { job in
+                ForEach(Array(coachJobs.prefix(3))) { job in
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(job.summary)
