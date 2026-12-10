@@ -496,3 +496,131 @@ struct DateClockV: View {
         }
     }
 }
+
+// MARK: - 紧凑下拉（横排用）
+
+struct MiniMenu: View {
+    let value: String
+    let options: [String]
+    var width: CGFloat? = 64
+    let action: (String) -> Void
+
+    var body: some View {
+        Menu {
+            ForEach(options, id: \.self) { o in
+                Button(o) { action(o) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(value)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Color.textMain)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Color.textSub)
+            }
+            .padding(.horizontal, 9)
+            .frame(maxWidth: .infinity)
+            .frame(height: 38)
+            .frame(width: width)
+            .background(Color.inputBG)
+            .clipShape(RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1))
+        }
+    }
+}
+
+// MARK: - 车次 = 种类下拉 + 号（横排）
+
+struct TrainRow: View {
+    let type: Binding<String>
+    let number: Binding<String>
+    var options: [String] = ["无", "C", "D", "0D", "DJ"]
+    var placeholder: String = "车次号，如 96"
+    var limit: Int = 6
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("车次")
+                .font(.system(size: 13))
+                .foregroundStyle(Color.textLabel)
+                .frame(width: 62, alignment: .trailing)
+
+            MiniMenu(value: type.wrappedValue, options: options, width: 60) { type.wrappedValue = $0 }
+
+            TextField(placeholder, text: number)
+                .font(.system(size: 14))
+                .keyboardType(.numbersAndPunctuation)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .padding(.horizontal, 10)
+                .frame(height: 38)
+                .background(Color.inputBG)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1))
+                .onChange(of: number.wrappedValue) { v in
+                    if limit > 0, v.count > limit { number.wrappedValue = String(v.prefix(limit)) }
+                }
+        }
+    }
+}
+
+// MARK: - 线别 + 区间（横排）
+
+struct LineRow: View {
+    let line: Binding<String>
+    let lines: [String]
+    let a: Binding<String>
+    let b: Binding<String>
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("线别")
+                .font(.system(size: 13))
+                .foregroundStyle(Color.textLabel)
+                .frame(width: 62, alignment: .trailing)
+
+            MiniMenu(value: line.wrappedValue, options: lines, width: 92) { line.wrappedValue = $0 }
+
+            smallField(a, "起点")
+            smallField(b, "终点")
+        }
+    }
+
+    private func smallField(_ text: Binding<String>, _ ph: String) -> some View {
+        TextField(ph, text: text)
+            .font(.system(size: 14))
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
+            .frame(height: 38)
+            .background(Color.inputBG)
+            .clipShape(RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1))
+            .onChange(of: text.wrappedValue) { v in
+                if v.count > 6 { text.wrappedValue = String(v.prefix(6)) }
+            }
+    }
+}
+
+// MARK: - 竖排下拉（标签在上）
+
+struct SegmentV: View {
+    let title: String
+    let value: Binding<String>
+    let options: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(Color.textSub)
+                .lineLimit(1)
+            MiniMenu(value: value.wrappedValue, options: options, width: nil) { value.wrappedValue = $0 }
+        }
+    }
+}

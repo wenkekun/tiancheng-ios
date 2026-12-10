@@ -52,25 +52,20 @@ struct CoachView: View {
 
                     Card(title: "机车与行车", accent: Color.brand) {
                         VStack(spacing: 12) {
-                            SegmentRow(title: "机车型号", value: $draft.model, options: CoachDraft.models)
-
-                            FieldRow(title: "车号（4 位数字）", text: $draft.number,
-                                     placeholder: "如 0028", keyboard: .numberPad, limit: 4)
-
-                            SelectRow(title: "车次种类", value: draft.checiType == "无" ? "无" : draft.checiType,
-                                      options: CoachDraft.checiTypes) { draft.checiType = $0 }
-
-                            FieldRow(title: "车次编号（1~5 位数字）", text: $draft.checiNo,
-                                     placeholder: "如 1234", keyboard: .numberPad, limit: 5)
-
-                            SelectRow(title: "线别", value: draft.line, options: lineOptions) { draft.line = $0 }
-
                             HStack(spacing: 8) {
-                                FieldV(title: "区间起点（≤6 字）", text: $draft.qujianA,
-                                       placeholder: "如 重庆北", limit: 6)
-                                FieldV(title: "区间终点（≤6 字）", text: $draft.qujianB,
-                                       placeholder: "如 成都东", limit: 6)
+                                SegmentV(title: "机车型号", value: $draft.model, options: CoachDraft.models)
+                                FieldV(title: "车号（4 位）", text: $draft.number,
+                                       placeholder: "如 0028", keyboard: .numberPad, limit: 4)
                             }
+
+                            TrainRow(type: $draft.checiType, number: $draft.checiNo,
+                                     options: CoachDraft.checiTypes,
+                                     placeholder: "车次号，如 1234", limit: 5)
+
+                            
+
+                            LineRow(line: $draft.line, lines: lineOptions,
+                                    a: $draft.qujianA, b: $draft.qujianB)
 
                             dateClockRow(title: "开始", date: $draft.startDate, clock: $draft.startClock)
                             dateClockRow(title: "结束", date: $draft.endDate, clock: $draft.endClock)

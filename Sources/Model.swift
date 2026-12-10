@@ -9,10 +9,12 @@ struct WorkDraft {
     var kaicheDate = WorkDraft.today()
     var kaicheClock = ""
     var kaicheStation = ""
+    var kaicheType = "无"
     var kaicheCheci = ""
     var daodaDate = WorkDraft.today()
     var daodaClock = ""
     var daodaStation = ""
+    var daodaType = "无"
     var daodaCheci = ""
 
     /// 本地已拍照片（保存在沙盒 photos 目录），上传成功后会清空。
@@ -22,6 +24,12 @@ struct WorkDraft {
     var daodaUploaded = false
 
     static func today() -> Date { Date() }
+
+    static func combine(_ type: String, _ number: String) -> String {
+        let n = number.trimmingCharacters(in: .whitespacesAndNewlines)
+        if n.isEmpty { return "" }
+        return type == "无" ? n : type + n
+    }
 
     static func ymd(_ d: Date) -> String {
         let f = DateFormatter()
@@ -37,11 +45,11 @@ struct WorkDraft {
             "kaiche_date": WorkDraft.ymd(kaicheDate),
             "kaiche_clock": kaicheClock,
             "kaiche_station": kaicheStation,
-            "kaiche_checi": kaicheCheci,
+            "kaiche_checi": WorkDraft.combine(kaicheType, kaicheCheci),
             "daoda_date": WorkDraft.ymd(daodaDate),
             "daoda_clock": daodaClock,
             "daoda_station": daodaStation,
-            "daoda_checi": daodaCheci,
+            "daoda_checi": WorkDraft.combine(daodaType, daodaCheci),
             "remark": remark,
         ]
     }
@@ -49,7 +57,7 @@ struct WorkDraft {
 
 struct CoachDraft {
     static let models = ["FXD3J", "FXD1J", "KZ25TA"]
-    static let checiTypes = ["无", "C", "D", "0C", "DJ"]
+    static let checiTypes = ["无", "C", "D", "0D", "DJ"]
     static let lines = ["兰渝线", "东环线", "襄渝线", "巴南线", "渝怀线", "沪蓉线", "高南线", "重庆枢纽"]
     static let rateItems = [
         "仪容仪表", "出退勤作业", "调车作业", "平稳操纵", "机车操纵",
@@ -76,6 +84,12 @@ struct CoachDraft {
     var jianyi = ""
     var liangdian = ""
     var deduct: Set<String> = []
+
+    static func combine(_ type: String, _ number: String) -> String {
+        let n = number.trimmingCharacters(in: .whitespacesAndNewlines)
+        if n.isEmpty { return "" }
+        return type == "无" ? n : type + n
+    }
 
     static func ymd(_ d: Date) -> String {
         let f = DateFormatter()

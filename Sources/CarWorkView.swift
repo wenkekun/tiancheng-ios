@@ -50,9 +50,8 @@ struct CarWorkView: View {
 
                     Card(title: "开车", accent: Color.brand) {
                         VStack(spacing: 12) {
-                            FieldRow(title: "开车车次", text: $draft.kaicheCheci,
-                                     placeholder: "如 D96", limit: 8)
-                            FieldRow(title: "开车站", text: $draft.kaicheStation,
+                            TrainRow(type: $draft.kaicheType, number: $draft.kaicheCheci)
+                            FieldRow(title: "车站", text: $draft.kaicheStation,
                                      placeholder: "最多 6 个字", limit: 6)
                             timePhotoBlock(title: "开车时间",
                                            date: $draft.kaicheDate,
@@ -66,9 +65,8 @@ struct CarWorkView: View {
 
                     Card(title: "到达", accent: Color.warn) {
                         VStack(spacing: 12) {
-                            FieldRow(title: "到达车次", text: $draft.daodaCheci,
-                                     placeholder: "如 D96", limit: 8)
-                            FieldRow(title: "到达站", text: $draft.daodaStation,
+                            TrainRow(type: $draft.daodaType, number: $draft.daodaCheci)
+                            FieldRow(title: "车站", text: $draft.daodaStation,
                                      placeholder: "最多 6 个字", limit: 6)
                             timePhotoBlock(title: "到达时间",
                                            date: $draft.daodaDate,
