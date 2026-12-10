@@ -85,3 +85,17 @@
 cd E:\deepseek工作区\ios-app
 git revert 636633c        # 或 git reset --hard 1.3.4 对应提交
 ```
+---
+
+## 7. 皮肤：方案 A「轻科技」（布局/尺寸未变）
+
+| 组件 | 变化 |
+|---|---|
+| View.techInput(corner:height:)（新增，Theme.swift） | 输入框统一底纹：白→#F5F9FF 渐变底、冷色描边（#9CBBEA→#7FA6E4）、1.5pt 微落影，圆角 11、高 40 |
+| FieldV / FieldRow / TrainRow / LineRow / MiniMenu / DateField | 全部改走 	echInput()（DateField 用 	echInput(height: height)） |
+| ClockField（CarWorkView.swift） | 同样改走 	echInput()，去掉原来的灰底+细边 |
+| Card | 圆角 14→15，白底上叠 80pt 高、8% 品牌蓝的顶部渐变微光；描边 #94B2E2 42%；阴影 12pt 柔和投影 |
+| BigButton | 主按钮：三段蓝渐变 #4A86FF→#2F6BFF→#2258E8 + 顶部 35% 白高光 + rand 36% 的 12pt 投影；次按钮：#F3F8FF→#E5EFFF 玻璃渐变 + 冷色描边；幽灵按钮：#F1F5F9 + #E2E8F0 描边；字号 14→15、	racking 0.3、圆角 12→13 |
+| SegmentRow（是否本指导组添乘） | 容器改成与输入框同款渐变底+描边，高 38→40，圆角 10→11；选中格仍是品牌蓝白字，**选中样式没动** |
+
+**没动的**：所有控件的宽度/顺序/间距（车上工作 58/66/自适应、电子添乘 99/92/48/92 与 92/自适应/自适应）、字号层级（标签 12、输入 14~15）、状态条与记录卡的文字样式。
