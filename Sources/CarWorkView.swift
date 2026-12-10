@@ -11,8 +11,6 @@ struct CarWorkView: View {
     @State private var daodaItem: PhotosPickerItem?
     @State private var photoBusy = false
     @State private var photoNote = ""
-    @State private var showCamera = false
-    @State private var cameraStage = "drive"
 
     private var workJobs: [QueuedJob] {
         model.queue.filter { $0.kind == "work" }
@@ -45,18 +43,27 @@ struct CarWorkView: View {
                             .foregroundStyle(Color.textSub)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .topTrailing) {
+                        Button("清空") { clearDraft() }
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color.brand)
+                    }
 
                     StatusBanner(state: bannerState, message: bannerText)
 
                     Card(title: "开车", accent: Color.brand) {
-                        VStack(spacing: 12) {
-                            TrainRow(type: $draft.kaicheType, number: $draft.kaicheCheci)
-                            FieldRow(title: "车站", text: $draft.kaicheStation,
-                                     placeholder: "最多 6 个字", limit: 6)
-                            timePhotoBlock(title: "开车时间",
-                                           date: $draft.kaicheDate,
+                        VStack(spacing: 8) {
+                            HStack(alignment: .bottom, spacing: 6) {
+                                SegmentV(title: "车次种类", value: $draft.kaicheType,
+                                         options: ["无", "C", "D", "0D", "DJ"])
+                                    .frame(width: 58)
+                                FieldV(title: "车次号", text: $draft.kaicheCheci,
+                                       keyboard: .numbersAndPunctuation, limit: 6)
+                                    .frame(width: 66)
+                                FieldV(title: "车站", text: $draft.kaicheStation, limit: 6)
+                            }
+                            timePhotoBlock(date: $draft.kaicheDate,
                                            clock: $draft.kaicheClock,
-                                           stage: "drive",
                                            item: $kaicheItem,
                                            photo: draft.kaichePhoto,
                                            uploaded: draft.kaicheUploaded)
@@ -64,14 +71,18 @@ struct CarWorkView: View {
                     }
 
                     Card(title: "到达", accent: Color.warn) {
-                        VStack(spacing: 12) {
-                            TrainRow(type: $draft.daodaType, number: $draft.daodaCheci)
-                            FieldRow(title: "车站", text: $draft.daodaStation,
-                                     placeholder: "最多 6 个字", limit: 6)
-                            timePhotoBlock(title: "到达时间",
-                                           date: $draft.daodaDate,
+                        VStack(spacing: 8) {
+                            HStack(alignment: .bottom, spacing: 6) {
+                                SegmentV(title: "车次种类", value: $draft.daodaType,
+                                         options: ["无", "C", "D", "0D", "DJ"])
+                                    .frame(width: 58)
+                                FieldV(title: "车次号", text: $draft.daodaCheci,
+                                       keyboard: .numbersAndPunctuation, limit: 6)
+                                    .frame(width: 66)
+                                FieldV(title: "车站", text: $draft.daodaStation, limit: 6)
+                            }
+                            timePhotoBlock(date: $draft.daodaDate,
                                            clock: $draft.daodaClock,
-                                           stage: "arrive",
                                            item: $daodaItem,
                                            photo: draft.daodaPhoto,
                                            uploaded: draft.daodaUploaded)
@@ -130,12 +141,6 @@ struct CarWorkView: View {
             .sheet(isPresented: $showRecords) {
                 RecordsView(kind: "work")
                     .environmentObject(model)
-            }
-            .sheet(isPresented: $showCamera) {
-                CameraPicker { image in
-                    Task { await handleImage(image, stage: cameraStage) }
-                }
-                .ignoresSafeArea()
             }
             .onChange(of: kaicheItem) { _ in
                 Task { await handlePick(kaicheItem, stage: "drive") }
@@ -239,63 +244,43 @@ struct CarWorkView: View {
     // MARK: 时间 + 照片
 
     @ViewBuilder
-    private func timePhotoBlock(title: String, date: Binding<Date>, clock: Binding<String>,
-                                stage: String, item: Binding<PhotosPickerItem?>,
+    private func timePhotoBlock(date: Binding<Date>, clock: Binding<String>,
+                                item: Binding<PhotosPickerItem?>,
                                 photo: String?, uploaded: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(title)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.textLabel)
-                    .lineLimit(1)
-                    .frame(width: 62, alignment: .trailing)
-
-                DateField(date: date)
-                    .frame(width: 108)
-
-                ClockField(clock: clock)
-                    .frame(width: 62)
-
-                Button {
-                    cameraStage = stage
-                    showCamera = true
-                } label: {
-                    Image(systemName: "camera.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color.brand)
-                        .frame(width: 34, height: 34)
-                        .background(Color.brandSoft)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
-                }
-                .buttonStyle(.plain)
-
-                PhotosPicker(selection: item, matching: .images) {
-                    Image(systemName: "photo.on.rectangle")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color.brand)
-                        .frame(width: 34, height: 34)
-                        .background(Color.brandSoft)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
-                }
-                .buttonStyle(.plain)
-            }
+        VStack(alignment: .leading, spacing: 5) {
+            Text("时间")
+                .font(.system(size: 12))
+                .foregroundStyle(Color.textSub)
 
             HStack(spacing: 6) {
-                if photo == nil {
-                    Text("○ 还没选照片")
-                        .foregroundStyle(Color.textSub)
-                } else if uploaded {
-                    Text("✓ 照片已上传")
-                        .foregroundStyle(Color.ok)
-                } else {
-                    Text("照片待上传")
-                        .foregroundStyle(Color.warn)
+                DateField(date: date)
+
+                ClockField(clock: clock)
+
+                PhotosPicker(selection: item, matching: .images) {
+                    Image(systemName: "photo")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Color.brand)
+                        .frame(width: 44, height: 38)
+                        .background(Color.brandSoft)
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
                 }
-                Text("时间敲 4 位数字，0212 → 02:12")
-                    .foregroundStyle(Color.textSub)
+                .buttonStyle(.plain)
             }
-            .font(.system(size: 11))
-            .padding(.leading, 70)
+
+            if photo == nil {
+                Text("○ 还没选照片")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.textSub)
+            } else if uploaded {
+                Text("✓ 照片已上传")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.ok)
+            } else {
+                Text("照片待上传")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.warn)
+            }
         }
     }
 
@@ -408,6 +393,14 @@ struct CarWorkView: View {
         }
         await model.fill(draft.payload)
     }
+
+    /// 清空当前这张表的填写内容 + 已选/已上传的照片（记录不动）
+    private func clearDraft() {
+        draft = WorkDraft()
+        kaicheItem = nil
+        daodaItem = nil
+        photoNote = ""
+    }
 }
 
 /// 4 位数字时间输入：0212 → 02:12
@@ -461,37 +454,4 @@ struct StatusPill: View {
 
 extension QueuedJob {
     var stateColor: Color { isPending ? Color.warn : Color.ok }
-}
-
-/// 相机拍照（模拟器没有相机，会回退到相册入口）
-struct CameraPicker: UIViewControllerRepresentable {
-    var onImage: (UIImage) -> Void
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = UIImagePickerController.isSourceTypeAvailable(.camera) ? .camera : .photoLibrary
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let parent: CameraPicker
-        init(_ parent: CameraPicker) { self.parent = parent }
-
-        func imagePickerController(_ picker: UIImagePickerController,
-                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            if let img = info[.originalImage] as? UIImage {
-                parent.onImage(img)
-            }
-            picker.dismiss(animated: true)
-        }
-
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-            picker.dismiss(animated: true)
-        }
-    }
 }

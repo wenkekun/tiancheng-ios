@@ -51,36 +51,37 @@ struct CoachView: View {
                     StatusBanner(state: bannerState, message: bannerText)
 
                     Card(title: "机车与行车", accent: Color.brand) {
-                        VStack(spacing: 12) {
-                            HStack(spacing: 8) {
+                        VStack(spacing: 10) {
+                            HStack(alignment: .bottom, spacing: 6) {
                                 SegmentV(title: "机车型号", value: $draft.model, options: CoachDraft.models)
-                                FieldV(title: "车号（4 位）", text: $draft.number,
-                                       placeholder: "如 0028", keyboard: .numberPad, limit: 4)
+                                    .frame(width: 99)
+                                FieldV(title: "车号", text: $draft.number,
+                                       keyboard: .numberPad, limit: 4)
+                                    .frame(width: 92)
+                                SegmentV(title: "车次", value: $draft.checiType, options: CoachDraft.checiTypes)
+                                    .frame(width: 48)
+                                FieldV(title: "车次号", text: $draft.checiNo,
+                                       keyboard: .numbersAndPunctuation, limit: 5)
+                                    .frame(width: 92)
                             }
 
-                            TrainRow(type: $draft.checiType, number: $draft.checiNo,
-                                     options: CoachDraft.checiTypes,
-                                     placeholder: "车次号，如 1234", limit: 5)
-
-                            
-
-                            LineRow(line: $draft.line, lines: lineOptions,
-                                    a: $draft.qujianA, b: $draft.qujianB)
+                            HStack(alignment: .bottom, spacing: 6) {
+                                SegmentV(title: "线别", value: $draft.line, options: lineOptions)
+                                    .frame(width: 92)
+                                FieldV(title: "区间起点", text: $draft.qujianA, limit: 6)
+                                FieldV(title: "区间终点", text: $draft.qujianB, limit: 6)
+                            }
 
                             dateClockRow(title: "开始", date: $draft.startDate, clock: $draft.startClock)
                             dateClockRow(title: "结束", date: $draft.endDate, clock: $draft.endClock)
 
-                            HStack(spacing: 8) {
-                                FieldV(title: "辆数", text: $draft.liangshu,
-                                       placeholder: "如 8", keyboard: .numberPad, limit: 3)
-                                FieldV(title: "总重", text: $draft.zongzhong,
-                                       placeholder: "如 480", keyboard: .decimalPad, limit: 6)
-                                FieldV(title: "计长", text: $draft.jichang,
-                                       placeholder: "如 24.5", keyboard: .decimalPad, limit: 6)
+                            HStack(spacing: 6) {
+                                FieldV(title: "辆数", text: $draft.liangshu, keyboard: .numberPad, limit: 3)
+                                FieldV(title: "总重", text: $draft.zongzhong, keyboard: .decimalPad, limit: 6)
+                                FieldV(title: "计长", text: $draft.jichang, keyboard: .decimalPad, limit: 6)
                             }
 
-                            FieldRow(title: "机班（两人，逗号隔开）", text: $draft.crew,
-                                     placeholder: "如 刘安康,唐仁尧")
+                            FieldV(title: "机班（两人，逗号隔开）", text: $draft.crew, limit: 20)
 
                             SegmentRow(title: "是否本指导组添乘", value: $draft.zhidao, options: ["是", "否"])
                         }
@@ -198,7 +199,7 @@ struct CoachView: View {
 
     @ViewBuilder
     private func dateClockRow(title: String, date: Binding<Date>, clock: Binding<String>) -> some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .bottom, spacing: 6) {
             VStack(alignment: .leading, spacing: 5) {
                 Text("\(title)日期")
                     .font(.system(size: 12))
@@ -210,7 +211,6 @@ struct CoachView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Color.textSub)
                 ClockField(clock: clock)
-                    .frame(width: 84)
             }
         }
     }

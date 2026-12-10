@@ -363,13 +363,6 @@ struct TextAreaRow: View {
                 .font(.system(size: 14))
                 .foregroundStyle(Color.textMain)
             ZStack(alignment: .topLeading) {
-                if text.isEmpty {
-                    Text(placeholder)
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color.textSub)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                }
                 TextEditor(text: $text)
                     .font(.system(size: 14))
                     .scrollContentBackground(.hidden)
@@ -625,6 +618,7 @@ struct LimitedTextField: UIViewRepresentable {
 
     func updateUIView(_ uiView: UITextField, context: Context) {
         if uiView.text != text { uiView.text = text }
+        context.coordinator.lastGood = text
         context.coordinator.applyPlaceholder(uiView, placeholder)
     }
 
@@ -632,36 +626,37 @@ struct LimitedTextField: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: LimitedTextField
-        init(_ parent: LimitedTextField) { self.parent = parent }
+        /// 上一次「合法」的文本，超限时回退到它（而不是截断用户已经打好的字）
+        var lastGood: String = ""
+        init(_ parent: LimitedTextField) {
+            self.parent = parent
+            self.lastGood = parent.text
+        }
 
         func applyPlaceholder(_ tf: UITextField, _ text: String) {
-            tf.attributedPlaceholder = NSAttributedString(
-                string: text,
-                attributes: [.foregroundColor: UIColor(Color.textHint),
-                             .font: UIFont.systemFont(ofSize: 14)]
-            )
+            // 输入框里不再显示任何浅色提示文字
+            tf.attributedPlaceholder = nil
         }
 
         @objc func editingChanged(_ tf: UITextField) {
             // 拼音组字过程中不要碰 text，否则输入法会被打断
             if tf.markedTextRange != nil { return }
-            var value = tf.text ?? ""
+            let value = tf.text ?? ""
             if parent.limit > 0, value.count > parent.limit {
-                value = String(value.prefix(parent.limit))
-                tf.text = value
+                // 超限：整段退回上一次合法值（不截断用户已打好的字）
+                tf.text = lastGood
+                return
             }
+            lastGood = value
             if parent.text != value { parent.text = value }
         }
 
         func textField(_ textField: UITextField,
                        shouldChangeCharactersIn range: NSRange,
                        replacementString string: String) -> Bool {
-            // 正在用输入法组字时一律放行
-            if textField.markedTextRange != nil { return true }
-            guard parent.limit > 0, let current = textField.text,
-                  let r = Range(range, in: current) else { return true }
-            let next = current.replacingCharacters(in: r, with: string)
-            return next.count <= parent.limit
+            // 一律放行：让输入法把候选字完整提交；超限在 editingChanged 里整段回退。
+            // 这样既不会「到上限后输入法被切断」，也不会「截掉已输入的内容」。
+            return true
         }
 
         func textFieldDidEndEditing(_ textField: UITextField) {
