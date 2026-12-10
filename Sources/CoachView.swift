@@ -100,38 +100,50 @@ struct CoachView: View {
                     }
 
                     Card(title: "评分", accent: Color.brand) {
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Text("有不足的项点勾一下，该项扣一颗星")
+                                Text("默认满分 10 星，点项点名称每次 −0.5，可连续点")
                                     .font(.system(size: 11))
                                     .foregroundStyle(Color.textSub)
                                 Spacer()
-                                Text(draft.deduct.isEmpty
-                                     ? "10 项 · 默认满分 10 星"
-                                     : "已扣 \(draft.deduct.count) 项 · 其余满星")
+                                Text("合计 \(scoreTotal) 分")
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(Color.warnText)
                             }
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
-                                ForEach(CoachDraft.rateItems, id: \.self) { item in
+                            ForEach(CoachDraft.rateItems, id: \.self) { item in
+                                HStack(spacing: 10) {
                                     Button {
-                                        if draft.deduct.contains(item) { draft.deduct.remove(item) }
-                                        else { draft.deduct.insert(item) }
+                                        deduct(item)
                                     } label: {
-                                        Text(draft.deduct.contains(item) ? "\(item) 9★" : "\(item) 10★")
-                                            .font(.system(size: 12, weight: draft.deduct.contains(item) ? .semibold : .regular))
-                                            .foregroundStyle(draft.deduct.contains(item) ? Color.danger : Color.textMain)
-                                            .frame(maxWidth: .infinity)
-                                            .padding(.vertical, 8)
-                                            .background(draft.deduct.contains(item) ? Color.danger.opacity(0.10) : Color.pageBG)
-                                            .clipShape(Capsule())
+                                        Text(item)
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(Color.brand)
+                                            .frame(maxWidth: .infinity, minHeight: 34)
+                                            .background(Color.brandSoft)
+                                            .clipShape(RoundedRectangle(cornerRadius: 9))
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    Text(scoreText(draft.scoreOf(item)))
+                                        .font(.system(size: 17, weight: .bold))
+                                        .foregroundStyle(scoreColor(draft.scoreOf(item)))
+                                        .frame(width: 44)
+
+                                    Button {
+                                        draft.scores[item] = nil
+                                    } label: {
+                                        Text("重置")
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(Color.textSub)
+                                            .frame(width: 36, height: 34)
                                     }
                                     .buttonStyle(.plain)
                                 }
                             }
-                            Text("勾「停车对标」时，存在不足里自动补「营业站对标不准，误差 X.X 米」（0.5~1.8 随机），与电脑版一致。")
+                            Text("扣「停车对标」时，存在不足里自动补「营业站对标不准，误差 X.X 米」（0.5~1.8 随机），与电脑版一致。")
                                 .font(.system(size: 11))
                                 .foregroundStyle(Color.textSub)
+                                .padding(.top, 2)
                         }
                     }
 
@@ -252,6 +264,26 @@ struct CoachView: View {
     }
 
     // MARK: 记录
+
+    private func deduct(_ item: String) {
+        let cur = draft.scoreOf(item)
+        draft.scores[item] = max(0, cur - 0.5)
+    }
+
+    private func scoreText(_ v: Double) -> String {
+        String(format: "%.1f", v).replacingOccurrences(of: ".0", with: "")
+    }
+
+    private func scoreColor(_ v: Double) -> Color {
+        if v >= 10 { return .brand }
+        if v >= 9 { return .warnText }
+        return .danger
+    }
+
+    private var scoreTotal: String {
+        let total = CoachDraft.rateItems.reduce(0.0) { $0 + draft.scoreOf($1) }
+        return String(format: "%.1f", total).replacingOccurrences(of: ".0", with: "")
+    }
 
     private var recordsCard: some View {
         VStack(alignment: .leading, spacing: 10) {

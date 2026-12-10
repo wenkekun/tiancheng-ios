@@ -99,7 +99,9 @@ struct CoachSnapshot: Codable, Equatable {
     var buzu = ""
     var jianyi = ""
     var liangdian = ""
-    var deduct: [String] = []
+    var scores: [String: Double] = [:]
+
+    func scoreOf(_ name: String) -> Double { scores[name] ?? 10 }
 
     var payload: [String: Any] {
         [
@@ -123,7 +125,8 @@ struct CoachSnapshot: Codable, Equatable {
             "buzu": buzu,
             "jianyi": jianyi,
             "liangdian": liangdian,
-            "deduct": deduct,
+            "deduct": scores.filter { $0.value < 10 }.keys.sorted(),
+            "scores": scores,
         ]
     }
 
@@ -136,7 +139,7 @@ struct CoachSnapshot: Codable, Equatable {
     var subtitle: String {
         let a = qujianA.isEmpty ? "?" : qujianA
         let b = qujianB.isEmpty ? "?" : qujianB
-        let n = deduct.count
+        let n = scores.filter { $0.value < 10 }.count
         return "\(a) → \(b) · \(WorkSnapshot.shortDate(startDate)) \(WorkSnapshot.clockText(startClock))\(n > 0 ? " · 扣 \(n) 星" : "")"
     }
 }
@@ -163,7 +166,7 @@ extension CoachDraft {
             buzu: buzu,
             jianyi: jianyi,
             liangdian: liangdian,
-            deduct: Array(deduct).sorted()
+            scores: scores
         )
     }
 }

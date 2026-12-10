@@ -83,7 +83,9 @@ struct CoachDraft {
     var buzu = ""
     var jianyi = ""
     var liangdian = ""
-    var deduct: Set<String> = []
+    var scores: [String: Double] = [:]
+
+    func scoreOf(_ name: String) -> Double { scores[name] ?? 10 }
 
     static func combine(_ type: String, _ number: String) -> String {
         let n = number.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -120,7 +122,8 @@ struct CoachDraft {
             "buzu": buzu,
             "jianyi": jianyi,
             "liangdian": liangdian,
-            "deduct": Array(deduct),
+            "deduct": CoachDraft.rateItems.filter { scoreOf($0) < 10 },
+            "scores": Dictionary(uniqueKeysWithValues: CoachDraft.rateItems.map { ($0, scoreOf($0)) }),
         ]
     }
 }

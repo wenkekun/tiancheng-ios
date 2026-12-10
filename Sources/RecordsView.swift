@@ -130,7 +130,8 @@ struct RecordDetailView: View {
                         LabeledContent("区间", value: "\(c.qujianA)→\(c.qujianB)")
                         LabeledContent("时间", value: "\(c.startDate) \(WorkSnapshot.clockText(c.startClock))→\(c.endDate) \(WorkSnapshot.clockText(c.endClock))")
                         LabeledContent("机班", value: c.crew)
-                        LabeledContent("扣分项", value: c.deduct.isEmpty ? "无" : c.deduct.joined(separator: "、"))
+                        let low = c.scores.filter { $0.value < 10 }.sorted { $0.key < $1.key }
+                        LabeledContent("扣分项", value: low.isEmpty ? "无" : low.map { "\($0.key) \(String(format: "%g", $0.value))" }.joined(separator: "、"))
                     }
                     Section("修改后重新填") {
                         TextField("区间起点", text: $kaicheStation)
