@@ -1,4 +1,4 @@
-﻿import UIKit
+import UIKit
 import SwiftUI
 
 struct RootView: View {
@@ -15,9 +15,6 @@ struct MainTabView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !model.connected {
-                OfflineBar(showConnect: $showConnect)
-            }
             TabView {
                 CarWorkView()
                     .tabItem { Label("车上工作", systemImage: "train.side.front.car") }

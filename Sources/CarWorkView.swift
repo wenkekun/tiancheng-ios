@@ -18,6 +18,20 @@ struct CarWorkView: View {
         model.queue.filter { $0.kind == "work" }
     }
 
+    private var bannerState: String {
+        if !model.connected { return "idle" }
+        return model.jobState == "idle" ? "done" : model.jobState
+    }
+
+    private var bannerText: String {
+        if !model.connected {
+            return model.queue.isEmpty
+                ? "未连接电脑 · 可先填写、存到手机"
+                : "未连接电脑 · 还有 \(model.queue.count) 条待上传"
+        }
+        return model.jobState == "idle" ? "已连接电脑 · 空闲" : model.jobMessage
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -32,7 +46,7 @@ struct CarWorkView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    StatusBanner(state: model.jobState, message: model.jobMessage)
+                    StatusBanner(state: bannerState, message: bannerText)
 
                     Card(title: "开车", accent: Color.brand) {
                         VStack(spacing: 12) {
@@ -231,17 +245,18 @@ struct CarWorkView: View {
                                 stage: String, item: Binding<PhotosPickerItem?>,
                                 photo: String?, uploaded: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(size: 14))
-                .foregroundStyle(Color.textMain)
-
             HStack(spacing: 8) {
-                DatePicker("", selection: date, displayedComponents: .date)
-                    .labelsHidden()
-                    .environment(\.locale, Locale(identifier: "zh_CN"))
+                Text(title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color.textLabel)
+                    .lineLimit(1)
+                    .frame(width: 62, alignment: .trailing)
+
+                DateField(date: date)
+                    .frame(width: 108)
 
                 ClockField(clock: clock)
-                    .frame(width: 78)
+                    .frame(width: 62)
 
                 Button {
                     cameraStage = stage
@@ -250,9 +265,9 @@ struct CarWorkView: View {
                     Image(systemName: "camera.fill")
                         .font(.system(size: 14))
                         .foregroundStyle(Color.brand)
-                        .frame(width: 34, height: 32)
-                        .background(Color.brand.opacity(0.10))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .frame(width: 34, height: 34)
+                        .background(Color.brandSoft)
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
                 }
                 .buttonStyle(.plain)
 
@@ -260,9 +275,9 @@ struct CarWorkView: View {
                     Image(systemName: "photo.on.rectangle")
                         .font(.system(size: 14))
                         .foregroundStyle(Color.brand)
-                        .frame(width: 34, height: 32)
-                        .background(Color.brand.opacity(0.10))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .frame(width: 34, height: 34)
+                        .background(Color.brandSoft)
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
                 }
                 .buttonStyle(.plain)
             }
@@ -282,7 +297,7 @@ struct CarWorkView: View {
                     .foregroundStyle(Color.textSub)
             }
             .font(.system(size: 11))
-            .padding(.leading, 2)
+            .padding(.leading, 70)
         }
     }
 

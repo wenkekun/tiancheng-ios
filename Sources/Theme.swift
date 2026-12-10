@@ -390,3 +390,109 @@ struct TextAreaRow: View {
         }
     }
 }
+
+// MARK: - 日期（yyyy-MM-dd 紧凑样式）
+
+struct DateField: View {
+    @Binding var date: Date
+    var height: CGFloat = 38
+    @State private var showPicker = false
+
+    private static let fmt: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        return f
+    }()
+
+    var body: some View {
+        Button { showPicker = true } label: {
+            Text(Self.fmt.string(from: date))
+                .font(.system(size: 14))
+                .foregroundStyle(Color.textMain)
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+                .background(Color.inputBG)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .sheet(isPresented: $showPicker) {
+            NavigationStack {
+                DatePicker("", selection: $date, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+                    .padding(.horizontal, 12)
+                    .navigationTitle("选日期")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("完成") { showPicker = false }
+                                .font(.system(size: 15, weight: .semibold))
+                        }
+                    }
+            }
+            .presentationDetents([.medium])
+        }
+    }
+}
+
+// MARK: - 竖排字段（标签在上，输入框在下，用于两/三列排版）
+
+struct FieldV: View {
+    let title: String
+    @Binding var text: String
+    var placeholder: String = ""
+    var keyboard: UIKeyboardType = .default
+    var limit: Int = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(Color.textSub)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            TextField(placeholder, text: $text)
+                .font(.system(size: 14))
+                .keyboardType(keyboard)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .padding(.horizontal, 10)
+                .frame(height: 38)
+                .background(Color.inputBG)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1)
+                )
+                .onChange(of: text) { newValue in
+                    if limit > 0, newValue.count > limit {
+                        text = String(newValue.prefix(limit))
+                    }
+                }
+        }
+    }
+}
+
+// MARK: - 日期 + 时间（竖排，两列）
+
+struct DateClockV: View {
+    let title: String
+    @Binding var date: Date
+    @Binding var clock: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(Color.textSub)
+            HStack(spacing: 8) {
+                DateField(date: $date)
+                ClockField(clock: $clock)
+                    .frame(width: 84)
+            }
+        }
+    }
+}

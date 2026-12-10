@@ -15,6 +15,20 @@ struct CoachView: View {
         model.queue.filter { $0.kind == "cc" }
     }
 
+    private var bannerState: String {
+        if !model.connected { return "idle" }
+        return model.jobState == "idle" ? "done" : model.jobState
+    }
+
+    private var bannerText: String {
+        if !model.connected {
+            return model.queue.isEmpty
+                ? "未连接电脑 · 可先填写、存到手机"
+                : "未连接电脑 · 还有 \(model.queue.count) 条待上传"
+        }
+        return model.jobState == "idle" ? "已连接电脑 · 空闲" : model.jobMessage
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -34,7 +48,7 @@ struct CoachView: View {
                             .foregroundStyle(Color.brand)
                     }
 
-                    StatusBanner(state: model.jobState, message: model.jobMessage)
+                    StatusBanner(state: bannerState, message: bannerText)
 
                     Card(title: "机车与行车", accent: Color.brand) {
                         VStack(spacing: 12) {
@@ -52,22 +66,22 @@ struct CoachView: View {
                             SelectRow(title: "线别", value: draft.line, options: lineOptions) { draft.line = $0 }
 
                             HStack(spacing: 8) {
-                                FieldRow(title: "区间起点（≤6 字）", text: $draft.qujianA,
-                                         placeholder: "如 重庆北", limit: 6)
-                                FieldRow(title: "区间终点（≤6 字）", text: $draft.qujianB,
-                                         placeholder: "如 成都东", limit: 6)
+                                FieldV(title: "区间起点（≤6 字）", text: $draft.qujianA,
+                                       placeholder: "如 重庆北", limit: 6)
+                                FieldV(title: "区间终点（≤6 字）", text: $draft.qujianB,
+                                       placeholder: "如 成都东", limit: 6)
                             }
 
                             dateClockRow(title: "开始", date: $draft.startDate, clock: $draft.startClock)
                             dateClockRow(title: "结束", date: $draft.endDate, clock: $draft.endClock)
 
                             HStack(spacing: 8) {
-                                FieldRow(title: "辆数", text: $draft.liangshu,
-                                         placeholder: "如 8", keyboard: .numberPad, limit: 3)
-                                FieldRow(title: "总重", text: $draft.zongzhong,
-                                         placeholder: "如 480", keyboard: .decimalPad, limit: 6)
-                                FieldRow(title: "计长", text: $draft.jichang,
-                                         placeholder: "如 24.5", keyboard: .decimalPad, limit: 6)
+                                FieldV(title: "辆数", text: $draft.liangshu,
+                                       placeholder: "如 8", keyboard: .numberPad, limit: 3)
+                                FieldV(title: "总重", text: $draft.zongzhong,
+                                       placeholder: "如 480", keyboard: .decimalPad, limit: 6)
+                                FieldV(title: "计长", text: $draft.jichang,
+                                       placeholder: "如 24.5", keyboard: .decimalPad, limit: 6)
                             }
 
                             FieldRow(title: "机班（两人，逗号隔开）", text: $draft.crew,
@@ -190,15 +204,19 @@ struct CoachView: View {
     @ViewBuilder
     private func dateClockRow(title: String, date: Binding<Date>, clock: Binding<String>) -> some View {
         HStack(spacing: 8) {
-            Text("\(title)日期")
-                .font(.system(size: 14))
-                .foregroundStyle(Color.textMain)
-                .frame(width: 72, alignment: .leading)
-            DatePicker("", selection: date, displayedComponents: .date)
-                .labelsHidden()
-                .environment(\.locale, Locale(identifier: "zh_CN"))
-            ClockField(clock: clock)
-                .frame(width: 78)
+            VStack(alignment: .leading, spacing: 5) {
+                Text("\(title)日期")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.textSub)
+                DateField(date: date)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text("\(title)时间")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.textSub)
+                ClockField(clock: clock)
+                    .frame(width: 84)
+            }
         }
     }
 
