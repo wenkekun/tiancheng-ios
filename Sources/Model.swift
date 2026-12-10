@@ -302,6 +302,7 @@ final class AppModel: ObservableObject {
             return
         }
         await flushQueue()
+        await fetchPresets()
     }
 
     func disconnect() {

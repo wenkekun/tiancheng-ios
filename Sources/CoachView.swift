@@ -57,12 +57,10 @@ struct CoachView: View {
                                     .frame(width: 99)
                                 FieldV(title: "车号", text: $draft.number,
                                        keyboard: .numberPad, limit: 4)
-                                    .frame(width: 92)
                                 SegmentV(title: "车次", value: $draft.checiType, options: CoachDraft.checiTypes)
                                     .frame(width: 48)
                                 FieldV(title: "车次号", text: $draft.checiNo,
                                        keyboard: .numbersAndPunctuation, limit: 5)
-                                    .frame(width: 92)
                             }
 
                             HStack(alignment: .bottom, spacing: 6) {
@@ -190,7 +188,12 @@ struct CoachView: View {
             .onChange(of: draft.line) { v in UserDefaults.standard.set(v, forKey: "coach.line") }
             .onChange(of: draft.crew) { v in UserDefaults.standard.set(v, forKey: "coach.crew") }
             .onChange(of: model.connected) { connected in
-                if connected { Task { await model.flushQueue() } }
+                if connected {
+                    Task {
+                        await model.flushQueue()
+                        await model.fetchPresets()
+                    }
+                }
             }
         }
     }
