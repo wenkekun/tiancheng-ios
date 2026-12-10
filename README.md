@@ -1,3 +1,5 @@
+> 交接/续做先看 [docs/PROJECT.md](docs/PROJECT.md)（工程档案：电脑版 + 手机版）。
+
 # 添乘填报助手（iOS 原生 App）
 
 这是「数智重机助手」的**手机端程序版**（SwiftUI 原生 App，不是网页套壳）。
