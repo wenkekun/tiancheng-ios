@@ -19,9 +19,24 @@ struct CoachView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("电子添乘簿")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(Color.textMain)
+                        Text("客车添乘 · 填完存手机，连电脑自动填")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.textSub)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .topTrailing) {
+                        Button("清空") { clearDraft() }
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color.brand)
+                    }
+
                     StatusBanner(state: model.jobState, message: model.jobMessage)
 
-                    Card(title: nil) {
+                    Card(title: "机车与行车", accent: Color.brand) {
                         VStack(spacing: 12) {
                             SegmentRow(title: "机车型号", value: $draft.model, options: CoachDraft.models)
 
@@ -62,7 +77,7 @@ struct CoachView: View {
                         }
                     }
 
-                    Card(title: nil) {
+                    Card(title: "存在不足 / 改进建议 / 值乘亮点", accent: Color.brand) {
                         VStack(alignment: .leading, spacing: 12) {
                             presetBlock(title: "存在不足", text: $draft.buzu,
                                         options: model.presets.buzu,
@@ -76,22 +91,19 @@ struct CoachView: View {
                         }
                     }
 
-                    Card(title: nil) {
+                    Card(title: "评分", accent: Color.brand) {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
-                                Text("评分")
-                                    .font(.system(size: 13, weight: .semibold))
+                                Text("有不足的项点勾一下，该项扣一颗星")
+                                    .font(.system(size: 11))
                                     .foregroundStyle(Color.textSub)
                                 Spacer()
                                 Text(draft.deduct.isEmpty
                                      ? "10 项 · 默认满分 10 星"
                                      : "已扣 \(draft.deduct.count) 项 · 其余满星")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(Color.textSub)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(Color.warnText)
                             }
-                            Text("有不足的项点勾一下，该项扣一颗星")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Color.textSub)
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
                                 ForEach(CoachDraft.rateItems, id: \.self) { item in
                                     Button {
@@ -144,26 +156,13 @@ struct CoachView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .padding(.bottom, 96)
+                .contentShape(Rectangle())
+                .onTapGesture { hideKeyboard() }
             }
             .background(Color.pageBG.ignoresSafeArea())
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("电子添乘簿")
-            .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.immediately)
+            .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) { bottomBar }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("清空") {
-                        let keepModel = draft.model
-                        let keepLine = draft.line
-                        let keepCrew = draft.crew
-                        draft = CoachDraft()
-                        draft.model = keepModel
-                        draft.line = keepLine
-                        draft.crew = keepCrew
-                    }
-                    .font(.system(size: 13))
-                }
-            }
             .sheet(isPresented: $showShot) {
                 if let img = model.screenshot { ScreenshotView(image: img) }
             }
@@ -301,6 +300,16 @@ struct CoachView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(.ultraThinMaterial)
+    }
+
+    private func clearDraft() {
+        let keepModel = draft.model
+        let keepLine = draft.line
+        let keepCrew = draft.crew
+        draft = CoachDraft()
+        draft.model = keepModel
+        draft.line = keepLine
+        draft.crew = keepCrew
     }
 
     private func loadMemory() {

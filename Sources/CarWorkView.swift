@@ -22,9 +22,19 @@ struct CarWorkView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("车上工作")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(Color.textMain)
+                        Text("添乘填报 · 断网也能先存手机")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.textSub)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
                     StatusBanner(state: model.jobState, message: model.jobMessage)
 
-                    Card(title: nil) {
+                    Card(title: "开车", accent: Color.brand) {
                         VStack(spacing: 12) {
                             FieldRow(title: "开车车次", text: $draft.kaicheCheci,
                                      placeholder: "如 D96", limit: 8)
@@ -40,7 +50,7 @@ struct CarWorkView: View {
                         }
                     }
 
-                    Card(title: nil) {
+                    Card(title: "到达", accent: Color.warn) {
                         VStack(spacing: 12) {
                             FieldRow(title: "到达车次", text: $draft.daodaCheci,
                                      placeholder: "如 D96", limit: 8)
@@ -93,11 +103,12 @@ struct CarWorkView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .padding(.bottom, 96)
+                .contentShape(Rectangle())
+                .onTapGesture { hideKeyboard() }
             }
             .background(Color.pageBG.ignoresSafeArea())
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("车上工作")
-            .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.immediately)
+            .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) {
                 bottomBar
             }
@@ -160,7 +171,7 @@ struct CarWorkView: View {
                     HStack(alignment: .center, spacing: 8) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(job.summary)
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Color.textMain)
                                 .lineLimit(1)
                             Text(job.subtitle)

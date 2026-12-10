@@ -1,4 +1,4 @@
-﻿import SwiftUI
+import SwiftUI
 import UIKit
 
 // MARK: - 颜色
@@ -16,13 +16,22 @@ extension Color {
 
     static let pageBG = Color(hex: 0xF2F4F8)
     static let cardBG = Color.white
-    static let textMain = Color(hex: 0x1F2329)
-    static let textSub = Color(hex: 0x8A9099)
-    static let cardLine = Color(hex: 0xEDEFF2)
-    static let brand = Color(hex: 0x2F6FED)
+    static let textMain = Color(hex: 0x111827)
+    static let textSub = Color(hex: 0x6B7280)
+    static let textHint = Color(hex: 0x9CA3AF)
+    static let textLabel = Color(hex: 0x374151)
+    static let cardLine = Color(hex: 0xE5E7EB)
+    static let inputBG = Color(hex: 0xFAFAFB)
+    static let brand = Color(hex: 0x2F6BFF)
+    static let brandSoft = Color(hex: 0xEEF3FF)
     static let brandDeep = Color(hex: 0x1E4FD6)
-    static let ok = Color(hex: 0x27AE60)
-    static let warn = Color(hex: 0xE67E22)
+    static let ok = Color(hex: 0x059669)
+    static let okText = Color(hex: 0x047857)
+    static let okBg = Color(hex: 0xE8F5EE)
+    static let warn = Color(hex: 0xF59E0B)
+    static let warnText = Color(hex: 0x92400E)
+    static let warnBg = Color(hex: 0xFEF3C7)
+    static let barBg = Color(hex: 0xFFF7E6)
     static let bad = Color(hex: 0xE74C3C)
     static let danger = Color(hex: 0xE5484D)
 }
@@ -31,19 +40,26 @@ extension Color {
 
 struct Card<Content: View>: View {
     private let title: String?
+    private let accent: Color
     @ViewBuilder private let content: () -> Content
 
-    init(title: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+    init(title: String? = nil, accent: Color = .brand, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
+        self.accent = accent
         self.content = content
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let title {
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.textSub)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(accent)
+                        .frame(width: 7, height: 7)
+                    Text(title)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(accent)
+                }
             }
             content()
         }
@@ -51,6 +67,7 @@ struct Card<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.cardBG)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .shadow(color: Color(hex: 0x101828).opacity(0.06), radius: 1, x: 0, y: 1)
     }
 }
 
@@ -63,20 +80,31 @@ struct FieldRow: View {
     var keyboard: UIKeyboardType = .default
     var limit: Int = 0
 
+    private var labelWidth: CGFloat {
+        min(120, 60 + CGFloat(max(0, title.count - 4)) * 13)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 8) {
             Text(title)
-                .font(.system(size: 14))
-                .foregroundStyle(Color.textMain)
+                .font(.system(size: 13))
+                .foregroundStyle(Color.textLabel)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(width: labelWidth, alignment: .trailing)
+
             TextField(placeholder, text: $text)
-                .font(.system(size: 15))
+                .font(.system(size: 14))
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 10)
-                .background(Color.pageBG)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .frame(height: 38)
+                .background(Color.inputBG)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1)
+                )
                 .onChange(of: text) { newValue in
                     if limit > 0, newValue.count > limit {
                         text = String(newValue.prefix(limit))
@@ -135,24 +163,19 @@ struct BigButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 if let systemImage {
                     Image(systemName: systemImage)
+                        .font(.system(size: 13, weight: .semibold))
                 }
                 Text(title)
             }
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(fgColor)
             .frame(maxWidth: .infinity)
             .frame(height: 46)
             .background(bgColor)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay {
-                if style == .secondary {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(Color.cardLine, lineWidth: 1)
-                }
-            }
             .opacity(enabled ? 1 : 0.5)
         }
         .buttonStyle(.plain)
@@ -162,18 +185,26 @@ struct BigButton: View {
     private var bgColor: Color {
         switch style {
         case .primary: return Color.brand
-        case .secondary: return Color.cardBG
-        case .ghost: return Color.brand.opacity(0.10)
+        case .secondary: return Color.brandSoft
+        case .ghost: return Color(hex: 0xF3F4F6)
         }
     }
 
     private var fgColor: Color {
         switch style {
         case .primary: return .white
-        case .secondary: return Color.textMain
-        case .ghost: return Color.brand
+        case .secondary: return Color.brand
+        case .ghost: return Color.textMain
         }
     }
+}
+
+// MARK: - 收起键盘
+
+@MainActor
+func hideKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                    to: nil, from: nil, for: nil)
 }
 
 // MARK: - 状态条
@@ -184,19 +215,39 @@ struct StatusBanner: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Circle()
-                .fill(color)
-                .frame(width: 8, height: 8)
             Text(text)
-                .font(.system(size: 13))
-                .foregroundStyle(Color.textMain)
+                .font(.system(size: 12))
+                .foregroundStyle(fg)
                 .lineLimit(2)
             Spacer(minLength: 0)
+            if state == "idle" {
+                Text("连接")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.brand)
+            }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(color.opacity(0.10))
+        .padding(.vertical, 8)
+        .background(bg)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private var fg: Color {
+        switch state {
+        case "running": return Color.brandDeep
+        case "done": return Color.okText
+        case "error": return Color.bad
+        default: return Color.warnText
+        }
+    }
+
+    private var bg: Color {
+        switch state {
+        case "running": return Color.brandSoft
+        case "done": return Color.okBg
+        case "error": return Color(hex: 0xFDECEA)
+        default: return Color.barBg
+        }
     }
 
     private var text: String {

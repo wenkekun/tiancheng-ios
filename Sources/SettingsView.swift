@@ -105,16 +105,18 @@ struct SettingsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    Text("添乘填报助手 1.3.0")
+                    Text("添乘填报助手 1.3.1")
                         .font(.system(size: 12))
                         .foregroundStyle(Color.textSub)
                         .padding(.top, 6)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
+                .contentShape(Rectangle())
+                .onTapGesture { hideKeyboard() }
             }
             .background(Color.pageBG.ignoresSafeArea())
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
         }
