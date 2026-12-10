@@ -413,12 +413,8 @@ struct ClockField: View {
             .keyboardType(.numberPad)
             .multilineTextAlignment(.center)
             .font(.system(size: 15))
-            .padding(.vertical, 8)
-            .background(Color.pageBG)
-            .clipShape(RoundedRectangle(cornerRadius: 9))
-            .overlay(
-                RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1)
-            )
+            .padding(.horizontal, 10)
+            .techInput()
             .onAppear { text = Self.display(clock) }
             .onChange(of: text) { newValue in
                 let digits = String(newValue.filter { $0.isNumber }.prefix(4))

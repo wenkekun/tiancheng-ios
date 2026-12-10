@@ -1,6 +1,32 @@
 import SwiftUI
 import UIKit
 
+// MARK: - 科技感输入框底纹
+
+extension View {
+    /// 输入框：白→淡蓝渐变底 + 冷色描边 + 顶部内高光 + 微落影
+    func techInput(corner: CGFloat = 11, height: CGFloat = 40) -> some View {
+        self
+            .frame(height: height)
+            .background(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(
+                        LinearGradient(colors: [Color.white, Color(hex: 0xF5F9FF)],
+                                       startPoint: .top, endPoint: .bottom)
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .stroke(
+                        LinearGradient(colors: [Color(hex: 0x9CBBEA), Color(hex: 0x7FA6E4)],
+                                       startPoint: .top, endPoint: .bottom),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(color: Color(hex: 0x173778).opacity(0.07), radius: 1.5, x: 0, y: 1)
+    }
+}
+
 // MARK: - 颜色
 
 extension Color {
@@ -65,9 +91,20 @@ struct Card<Content: View>: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.cardBG)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .shadow(color: Color(hex: 0x101828).opacity(0.06), radius: 1, x: 0, y: 1)
+        .background {
+            ZStack(alignment: .top) {
+                Color.cardBG
+                LinearGradient(colors: [Color(hex: 0x2F6BFF).opacity(0.10), .clear],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 80)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .stroke(Color(hex: 0x94B2E2).opacity(0.42), lineWidth: 1)
+        )
+        .shadow(color: Color(hex: 0x183C8C).opacity(0.10), radius: 12, x: 0, y: 6)
     }
 }
 
@@ -96,12 +133,7 @@ struct FieldRow: View {
             LimitedTextField(text: $text, placeholder: placeholder,
                              keyboard: keyboard, limit: limit)
                 .padding(.horizontal, 10)
-                .frame(height: 38)
-                .background(Color.inputBG)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1)
-                )
+                .techInput()
         }
     }
 }
@@ -162,32 +194,75 @@ struct BigButton: View {
                 }
                 Text(title)
             }
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: 15, weight: .bold))
+            .tracking(0.3)
             .foregroundStyle(fgColor)
             .frame(maxWidth: .infinity)
             .frame(height: 46)
-            .background(bgColor)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(bg)
+            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .stroke(borderColor, lineWidth: 1)
+            )
+            .shadow(color: shadowColor, radius: shadowRadius, x: 0, y: shadowY)
             .opacity(enabled ? 1 : 0.5)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
     }
 
-    private var bgColor: Color {
+    @ViewBuilder
+    private var bg: some View {
         switch style {
-        case .primary: return Color.brand
-        case .secondary: return Color.brandSoft
-        case .ghost: return Color(hex: 0xF3F4F6)
+        case .primary:
+            ZStack(alignment: .top) {
+                LinearGradient(
+                    colors: [Color(hex: 0x4A86FF), Color(hex: 0x2F6BFF), Color(hex: 0x2258E8)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                LinearGradient(colors: [Color.white.opacity(0.35), .clear],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 20)
+            }
+        case .secondary:
+            LinearGradient(colors: [Color(hex: 0xF3F8FF), Color(hex: 0xE5EFFF)],
+                           startPoint: .top, endPoint: .bottom)
+        case .ghost:
+            Color(hex: 0xF1F5F9)
+        }
+    }
+
+    private var borderColor: Color {
+        switch style {
+        case .primary: return Color.clear
+        case .secondary: return Color(hex: 0x9CBBEA).opacity(0.55)
+        case .ghost: return Color(hex: 0xE2E8F0)
         }
     }
 
     private var fgColor: Color {
         switch style {
         case .primary: return .white
-        case .secondary: return Color.brand
+        case .secondary: return Color.brandDeep
         case .ghost: return Color.textMain
         }
+    }
+
+    private var shadowColor: Color {
+        switch style {
+        case .primary: return Color.brand.opacity(0.36)
+        case .secondary: return Color(hex: 0x173778).opacity(0.06)
+        case .ghost: return .clear
+        }
+    }
+
+    private var shadowRadius: CGFloat {
+        style == .primary ? 12 : 2
+    }
+
+    private var shadowY: CGFloat {
+        style == .primary ? 8 : 1
     }
 }
 
@@ -339,14 +414,23 @@ struct SegmentRow: View {
                             .font(.system(size: 15, weight: value == opt ? .semibold : .regular))
                             .foregroundStyle(value == opt ? Color.white : Color.textMain)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 38)
+                            .frame(height: 40)
                             .background(value == opt ? Color.brand : Color.clear)
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .background(Color.pageBG)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(LinearGradient(colors: [Color.white, Color(hex: 0xF5F9FF)],
+                                         startPoint: .top, endPoint: .bottom))
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .stroke(Color(hex: 0x9CBBEA).opacity(0.55), lineWidth: 1)
+            )
+            .shadow(color: Color(hex: 0x173778).opacity(0.07), radius: 1.5, x: 0, y: 1)
         }
     }
 }
@@ -396,12 +480,7 @@ struct DateField: View {
                 .font(.system(size: 14))
                 .foregroundStyle(Color.textMain)
                 .frame(maxWidth: .infinity)
-                .frame(height: height)
-                .background(Color.inputBG)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1)
-                )
+                .techInput(height: height)
         }
         .buttonStyle(.plain)
         .sheet(isPresented: $showPicker) {
@@ -443,12 +522,7 @@ struct FieldV: View {
             LimitedTextField(text: $text, placeholder: placeholder,
                              keyboard: keyboard, limit: limit)
                 .padding(.horizontal, 10)
-                .frame(height: 38)
-                .background(Color.inputBG)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1)
-                )
+                .techInput()
         }
     }
 }
@@ -502,10 +576,7 @@ struct MiniMenu: View {
             .padding(.horizontal, 9)
             .frame(maxWidth: .infinity)
             .frame(height: 38)
-            .frame(width: width)
-            .background(Color.inputBG)
-            .clipShape(RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1))
+            .frame(width: width).techInput()
         }
     }
 }
@@ -531,10 +602,7 @@ struct TrainRow: View {
             LimitedTextField(text: number, placeholder: placeholder,
                         keyboard: .numbersAndPunctuation, limit: limit)
                 .padding(.horizontal, 10)
-                .frame(height: 38)
-                .background(Color.inputBG)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
-                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1))
+                .techInput()
         }
     }
 }
@@ -565,10 +633,7 @@ struct LineRow: View {
         LimitedTextField(text: text, placeholder: ph, limit: 6)
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .background(Color.inputBG)
-            .clipShape(RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1))
+            .techInput()
     }
 }
 
