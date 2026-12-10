@@ -105,7 +105,7 @@ struct SettingsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    Text("添乘填报助手 1.3.3")
+                    Text("添乘填报助手 1.3.4")
                         .font(.system(size: 12))
                         .foregroundStyle(Color.textSub)
                         .padding(.top, 6)

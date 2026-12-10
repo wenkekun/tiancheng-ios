@@ -93,11 +93,8 @@ struct FieldRow: View {
                 .minimumScaleFactor(0.75)
                 .frame(width: labelWidth, alignment: .trailing)
 
-            TextField(placeholder, text: $text)
-                .font(.system(size: 14))
-                .keyboardType(keyboard)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
+            LimitedTextField(text: $text, placeholder: placeholder,
+                             keyboard: keyboard, limit: limit)
                 .padding(.horizontal, 10)
                 .frame(height: 38)
                 .background(Color.inputBG)
@@ -105,11 +102,6 @@ struct FieldRow: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1)
                 )
-                .onChange(of: text) { newValue in
-                    if limit > 0, newValue.count > limit {
-                        text = String(newValue.prefix(limit))
-                    }
-                }
         }
     }
 }
@@ -455,11 +447,8 @@ struct FieldV: View {
                 .foregroundStyle(Color.textSub)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            TextField(placeholder, text: $text)
-                .font(.system(size: 14))
-                .keyboardType(keyboard)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
+            LimitedTextField(text: $text, placeholder: placeholder,
+                             keyboard: keyboard, limit: limit)
                 .padding(.horizontal, 10)
                 .frame(height: 38)
                 .background(Color.inputBG)
@@ -467,11 +456,6 @@ struct FieldV: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1)
                 )
-                .onChange(of: text) { newValue in
-                    if limit > 0, newValue.count > limit {
-                        text = String(newValue.prefix(limit))
-                    }
-                }
         }
     }
 }
@@ -551,19 +535,13 @@ struct TrainRow: View {
 
             MiniMenu(value: type.wrappedValue, options: options, width: 60) { type.wrappedValue = $0 }
 
-            TextField(placeholder, text: number)
-                .font(.system(size: 14))
-                .keyboardType(.numbersAndPunctuation)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
+            LimitedTextField(text: number, placeholder: placeholder,
+                        keyboard: .numbersAndPunctuation, limit: limit)
                 .padding(.horizontal, 10)
                 .frame(height: 38)
                 .background(Color.inputBG)
                 .clipShape(RoundedRectangle(cornerRadius: 9))
                 .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1))
-                .onChange(of: number.wrappedValue) { v in
-                    if limit > 0, v.count > limit { number.wrappedValue = String(v.prefix(limit)) }
-                }
         }
     }
 }
@@ -591,19 +569,13 @@ struct LineRow: View {
     }
 
     private func smallField(_ text: Binding<String>, _ ph: String) -> some View {
-        TextField(ph, text: text)
-            .font(.system(size: 14))
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
+        LimitedTextField(text: text, placeholder: ph, limit: 6)
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity)
             .frame(height: 38)
             .background(Color.inputBG)
             .clipShape(RoundedRectangle(cornerRadius: 9))
             .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.cardLine, lineWidth: 1))
-            .onChange(of: text.wrappedValue) { v in
-                if v.count > 6 { text.wrappedValue = String(v.prefix(6)) }
-            }
     }
 }
 
@@ -621,6 +593,79 @@ struct SegmentV: View {
                 .foregroundStyle(Color.textSub)
                 .lineLimit(1)
             MiniMenu(value: value.wrappedValue, options: options, width: nil) { value.wrappedValue = $0 }
+        }
+    }
+}
+
+// MARK: - 受字数上限约束的输入框（兼容中文输入法组字）
+
+struct LimitedTextField: UIViewRepresentable {
+    @Binding var text: String
+    var placeholder: String = ""
+    var keyboard: UIKeyboardType = .default
+    /// 0 表示不限
+    var limit: Int = 0
+
+    func makeUIView(context: Context) -> UITextField {
+        let tf = UITextField()
+        tf.delegate = context.coordinator
+        tf.font = .systemFont(ofSize: 14)
+        tf.textColor = UIColor(Color.textMain)
+        tf.keyboardType = keyboard
+        tf.autocorrectionType = .no
+        tf.autocapitalizationType = .none
+        tf.borderStyle = .none
+        tf.backgroundColor = .clear
+        tf.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        tf.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        tf.addTarget(context.coordinator, action: #selector(Coordinator.editingChanged(_:)), for: .editingChanged)
+        context.coordinator.applyPlaceholder(tf, placeholder)
+        return tf
+    }
+
+    func updateUIView(_ uiView: UITextField, context: Context) {
+        if uiView.text != text { uiView.text = text }
+        context.coordinator.applyPlaceholder(uiView, placeholder)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: LimitedTextField
+        init(_ parent: LimitedTextField) { self.parent = parent }
+
+        func applyPlaceholder(_ tf: UITextField, _ text: String) {
+            tf.attributedPlaceholder = NSAttributedString(
+                string: text,
+                attributes: [.foregroundColor: UIColor(Color.textHint),
+                             .font: UIFont.systemFont(ofSize: 14)]
+            )
+        }
+
+        @objc func editingChanged(_ tf: UITextField) {
+            // 拼音组字过程中不要碰 text，否则输入法会被打断
+            if tf.markedTextRange != nil { return }
+            var value = tf.text ?? ""
+            if parent.limit > 0, value.count > parent.limit {
+                value = String(value.prefix(parent.limit))
+                tf.text = value
+            }
+            if parent.text != value { parent.text = value }
+        }
+
+        func textField(_ textField: UITextField,
+                       shouldChangeCharactersIn range: NSRange,
+                       replacementString string: String) -> Bool {
+            // 正在用输入法组字时一律放行
+            if textField.markedTextRange != nil { return true }
+            guard parent.limit > 0, let current = textField.text,
+                  let r = Range(range, in: current) else { return true }
+            let next = current.replacingCharacters(in: r, with: string)
+            return next.count <= parent.limit
+        }
+
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            if parent.text != (textField.text ?? "") { parent.text = textField.text ?? "" }
         }
     }
 }
