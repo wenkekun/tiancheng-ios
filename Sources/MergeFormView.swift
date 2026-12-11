@@ -182,17 +182,18 @@ struct MergeFormView: View {
                             }
                         }
                     }
-                    if photoFile[key] != nil {
-                        Button {
-                            if let n = photoFile[key] { RecordStore.shared.deletePhoto(n) }
-                            photoFile[key] = nil
-                            photoItem[key] = nil
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 15))
-                                .foregroundColor(Color(red: 0.72, green: 0.75, blue: 0.8))
-                        }
+                    Button {
+                        if let n = photoFile[key] { RecordStore.shared.deletePhoto(n) }
+                        photoFile[key] = nil
+                        photoItem[key] = nil
+                        photoNote[key] = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 15))
+                            .foregroundColor(Color(red: 0.72, green: 0.75, blue: 0.8))
                     }
+                    .buttonStyle(.plain)
+                    .opacity(photoFile[key] == nil && photoItem[key] == nil ? 0.35 : 1.0)
                     Spacer(minLength: 0)
                 }
                 if let note = photoNote[key], !note.isEmpty {
