@@ -7,14 +7,16 @@ enum PhotoOCR {
 
     /// 返回 (日期, "HH:mm")。
     static func timeFrom(_ data: Data) -> (date: Date, clock: String)? {
-        guard let image = UIImage(data: data), let cg = image.cgImage else { return nil }
+        guard let image = UIImage(data: data) else { return nil }
+        guard let cg = image.cgImage else { return nil }
 
+        let orientation = CGImagePropertyOrientation(image.imageOrientation)
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
         request.recognitionLanguages = ["zh-Hans", "en-US"]
 
-        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+        let handler = VNImageRequestHandler(cgImage: cg, orientation: orientation, options: [:])
         do {
             try handler.perform([request])
         } catch {
@@ -22,12 +24,14 @@ enum PhotoOCR {
         }
 
         let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+        guard !lines.isEmpty else { return nil }
+
+        // 1) 先按整段文本找（日期与时间可能在两行）
+        if let hit = parse(lines.joined(separator: " ")) { return hit }
+
+        // 2) 再按单行找
         for line in lines {
             if let hit = parse(line) { return hit }
-        }
-        // 有时日期与时间被识别成两行，拼起来再试一次
-        for i in 0..<max(0, lines.count - 1) {
-            if let hit = parse(lines[i] + " " + lines[i + 1]) { return hit }
         }
         return nil
     }
@@ -36,18 +40,29 @@ enum PhotoOCR {
     static func parse(_ text: String) -> (date: Date, clock: String)? {
         let normalized = normalize(text)
 
-        let datePattern = #"(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})"#
-        let clockPattern = #"(\d{1,2})\s*[:：]\s*(\d{2})"#
+        // 日期：2026-12-10 / 2026.12.10 / 2026/12/10 / 2026年12月10日 / 20261210
+        let datePatterns = [
+            #"(\d{4})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})"#,
+            #"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?"#,
+            #"(\d{4})(\d{2})(\d{2})"#,
+        ]
+        // 时间：17:01 / 17：01 / 17.01（水印相机偶尔用点）
+        let clockPatterns = [
+            #"(?<!\d)([01]?\d|2[0-3])\s*[:：]\s*([0-5]\d)(?!\d)"#,
+        ]
 
-        guard let dateMatch = firstMatch(datePattern, in: normalized),
-              let clockMatch = firstMatch(clockPattern, in: normalized) else { return nil }
+        var dateParts: [String]? = nil
+        for p in datePatterns {
+            if let m = firstMatch(p, in: normalized) { dateParts = m; break }
+        }
+        var clockParts: [String]? = nil
+        for p in clockPatterns {
+            if let m = firstMatch(p, in: normalized) { clockParts = m; break }
+        }
+        guard let dp = dateParts, let cp = clockParts else { return nil }
 
-        let y = Int(dateMatch[1]) ?? 0
-        let m = Int(dateMatch[2]) ?? 0
-        let d = Int(dateMatch[3]) ?? 0
-        let hh = Int(clockMatch[1]) ?? 0
-        let mm = Int(clockMatch[2]) ?? 0
-
+        guard let y = Int(dp[1]), let m = Int(dp[2]), let d = Int(dp[3]),
+              let hh = Int(cp[1]), let mm = Int(cp[2]) else { return nil }
         guard (2000...2100).contains(y), (1...12).contains(m), (1...31).contains(d),
               (0...23).contains(hh), (0...59).contains(mm) else { return nil }
 
@@ -79,16 +94,32 @@ enum PhotoOCR {
         var out = ""
         for scalar in text.unicodeScalars {
             switch scalar.value {
-            case 0xFF10...0xFF19:                       // ０-９
+            case 0xFF10...0xFF19:
                 out.append(Character(UnicodeScalar(scalar.value - 0xFF10 + 0x30)!))
-            case 0xFF1A:                                // ：
+            case 0xFF1A:
                 out.append(":")
-            case 0x3000:                                // 全角空格
+            case 0x3000:
                 out.append(" ")
             default:
                 out.unicodeScalars.append(scalar)
             }
         }
         return out
+    }
+}
+
+private extension CGImagePropertyOrientation {
+    init(_ o: UIImage.Orientation) {
+        switch o {
+        case .up: self = .up
+        case .down: self = .down
+        case .left: self = .left
+        case .right: self = .right
+        case .upMirrored: self = .upMirrored
+        case .downMirrored: self = .downMirrored
+        case .leftMirrored: self = .leftMirrored
+        case .rightMirrored: self = .rightMirrored
+        @unknown default: self = .up
+        }
     }
 }

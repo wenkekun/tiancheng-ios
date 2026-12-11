@@ -13,6 +13,7 @@ struct MergeFormView: View {
     @State private var photoNote: [String: String] = [:]
     @State private var photoData: [String: Data] = [:]
     @State private var showRecords = false
+    @State private var datePickerKey: String? = nil
     @ObservedObject private var store = RecordStore.shared
     @State private var showSettings = false
     @Namespace private var segNS
@@ -127,6 +128,12 @@ struct MergeFormView: View {
     }
 
     // MARK: - 行程卡
+    private static func dateText(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: d)
+    }
+
     private func tripCard(title: String, key: String, station: Binding<String>,
                           date: Binding<Date>, clock: Binding<String>,
                           type: Binding<String>, no: Binding<String>) -> some View {
@@ -140,13 +147,42 @@ struct MergeFormView: View {
                     col("车站", width: nil) { box(TextField("", text: station)) }
                 }
                 HStack(spacing: 8) {
-                    DatePicker("", selection: date, displayedComponents: .date)
-                        .labelsHidden()
-                        .datePickerStyle(.compact)
-                        .background(Color.clear)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    box(TextField("时:分", text: clock).keyboardType(.numbersAndPunctuation))
-                        .frame(width: 72)
+                    Button { datePickerKey = key } label: {
+                        Text(Self.dateText(date.wrappedValue))
+                            .font(.system(size: 14))
+                            .foregroundColor(.primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10)
+                            .frame(height: 38)
+                            .background(Color.white)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9)
+                                    .stroke(Color(red: 0.84, green: 0.87, blue: 0.92), lineWidth: 1)
+                            )
+                    }
+                    .sheet(isPresented: Binding(
+                        get: { datePickerKey == key },
+                        set: { if !$0 { datePickerKey = nil } }
+                    )) {
+                        VStack(spacing: 12) {
+                            DatePicker("", selection: date, displayedComponents: .date)
+                                .datePickerStyle(.graphical)
+                                .labelsHidden()
+                                .padding(.horizontal, 8)
+                            Button("完成") { datePickerKey = nil }
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 44)
+                                .background(Color.brand)
+                                .cornerRadius(10)
+                                .padding(.horizontal, 16)
+                                .padding(.bottom, 8)
+                        }
+                        .presentationDetents([.medium])
+                    }
+                    box(TextField("", text: clock).keyboardType(.numbersAndPunctuation))
+                        .frame(width: 84)
                     PhotosPicker(selection: Binding(
                         get: { photoItem[key] },
                         set: { photoItem[key] = $0 }
@@ -161,15 +197,18 @@ struct MergeFormView: View {
                         guard let item = item else { return }
                         Task {
                             if let data = try? await item.loadTransferable(type: Data.self) {
-                                photoNote[key] = "已选"
+                                photoNote[key] = "正在识别…"
                                 await loadPhoto(data: data, key: key)
                             }
                         }
                     }
-                    Text(photoNote[key] ?? "未选")
+                    Spacer(minLength: 0)
+                }
+                if let note = photoNote[key], !note.isEmpty {
+                    Text(note)
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
-                    Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
