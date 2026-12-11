@@ -91,8 +91,8 @@ struct MergeFormView: View {
         card("基本信息（两张表共用）") {
             VStack(spacing: 10) {
                 HStack(alignment: .bottom, spacing: 8) {
-                    col("机车型号", width: 96) { menu($coach.model, brands) }
-                    col("车号（4 位）", width: 74) {
+                    col("机车型号", width: nil) { menu($coach.model, brands) }
+                    col("车号（4 位）", width: nil) {
                         box(TextField("", text: $coach.number).keyboardType(.numberPad))
                     }
                     col("线别", width: nil) {
@@ -104,11 +104,13 @@ struct MergeFormView: View {
                         box(TextField("", text: $coach.crew))
                     }
                     col("是否指导组添乘", width: 150) {
-                        Picker("", selection: $coach.zhidao) {
-                            Text("是").tag("是"); Text("否").tag("否")
+                        HStack(spacing: 0) {
+                            segButton("是")
+                            segButton("否")
                         }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
+                        .frame(height: 34)
+                        .background(Color(red: 0.94, green: 0.96, blue: 0.99))
+                        .cornerRadius(8)
                     }
                 }
             }
@@ -132,10 +134,10 @@ struct MergeFormView: View {
                     DatePicker("", selection: date, displayedComponents: .date)
                         .labelsHidden()
                         .datePickerStyle(.compact)
-                        .frame(width: 118)
-                        .clipped()
+                        .background(Color.clear)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     box(TextField("时:分", text: clock).keyboardType(.numbersAndPunctuation))
-                        .frame(width: 64)
+                        .frame(width: 72)
                     PhotosPicker(selection: Binding(
                         get: { photoItem[key] },
                         set: { photoItem[key] = $0 }
@@ -372,8 +374,23 @@ struct MergeFormView: View {
             .cornerRadius(8)
     }
 
-    private func menu(_ value: Binding<String>, _ options: [String]) -> some View {
-        Menu {
+    private func segButton(_ title: String) -> some View {
+        let on = coach.zhidao == title
+        return Button {
+            coach.zhidao = title
+        } label: {
+            Text(title)
+                .font(.system(size: 13, weight: on ? .semibold : .regular))
+                .foregroundColor(on ? .white : .secondary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 34)
+                .background(on ? Color.brand : Color.clear)
+                .cornerRadius(8)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func menu(_ value: Binding<String>, _ options: [String]) -> some View {        Menu {
             ForEach(options.filter { !$0.isEmpty }, id: \.self) { opt in
                 Button(opt) { value.wrappedValue = opt }
             }
