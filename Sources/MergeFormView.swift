@@ -29,6 +29,7 @@ struct MergeFormView: View {
             .padding(.vertical, 12)
             .padding(.bottom, 24)
         }
+        .environment(\.locale, Locale(identifier: "zh_CN"))
         .background(Color(red: 0.96, green: 0.97, blue: 0.99))
         .confirmationDialog("怎么填？", isPresented: Binding(
             get: { askTarget != nil },
@@ -61,34 +62,19 @@ struct MergeFormView: View {
     private var basicCard: some View {
         card("基本信息（两张表共用）") {
             VStack(spacing: 10) {
-                row("机车型号") {
-                    Picker("", selection: $coach.model) {
-                        ForEach(brands, id: \.self) { Text($0) }
-                    }.pickerStyle(.menu)
-                }
+                pickerRow("机车型号", $coach.model, brands)
                 row("车号（4 位）") {
                     TextField("", text: $coach.number)
                         .keyboardType(.numberPad)
                         .textFieldStyle(.roundedBorder)
                 }
-                row("车次种类") {
-                    Picker("", selection: $coach.checiType) {
-                        ForEach(types, id: \.self) { Text($0) }
-                    }.pickerStyle(.menu)
-                }
+                pickerRow("车次种类", $coach.checiType, types)
                 row("车次号") {
                     TextField("", text: $coach.checiNo)
                         .keyboardType(.numberPad)
                         .textFieldStyle(.roundedBorder)
                 }
-                row("线别") {
-                    Picker("", selection: $coach.line) {
-                        Text("请选择").tag("")
-                        ForEach(model.presets.lines.isEmpty ? CoachDraft.lines : model.presets.lines, id: \.self) {
-                            Text($0).tag($0)
-                        }
-                    }.pickerStyle(.menu)
-                }
+                pickerRow("线别", $coach.line, (model.presets.lines.isEmpty ? CoachDraft.lines : model.presets.lines))
                 row("机班（两人）") {
                     TextField("", text: $coach.crew).textFieldStyle(.roundedBorder)
                 }
@@ -130,7 +116,10 @@ struct MergeFormView: View {
             }
             HStack(spacing: 8) {
                 Text("时间").font(.system(size: 12)).foregroundColor(.secondary).frame(width: 34, alignment: .leading)
-                DatePicker("", selection: date, displayedComponents: .date).labelsHidden()
+                DatePicker("", selection: date, displayedComponents: .date)
+                    .labelsHidden()
+                    .datePickerStyle(.compact)
+                    .frame(width: 132)
                 TextField("时:分", text: clock)
                     .keyboardType(.numbersAndPunctuation)
                     .textFieldStyle(.roundedBorder)
@@ -240,7 +229,7 @@ struct MergeFormView: View {
                                     .stroke(Color(red: 0.81, green: 0.88, blue: 1)))
                         }
                         .buttonStyle(.plain)
-                        Text(String(format: "%.1f", coach.scoreOf(name)))
+                        Text(coach.scoreOf(name).truncatingRemainder(dividingBy: 1) == 0 ? String(Int(coach.scoreOf(name))) : String(format: "%.1f", coach.scoreOf(name)))
                             .font(.system(size: 17, weight: .bold))
                             .foregroundColor(scoreColor(coach.scoreOf(name)))
                             .frame(width: 52)
@@ -336,10 +325,45 @@ struct MergeFormView: View {
         .shadow(color: Color.brand.opacity(0.08), radius: 10, y: 4)
     }
 
+    private func pickerRow(_ title: String, _ value: Binding<String>, _ options: [String],
+                           emptyText: String = "请选择") -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundColor(.secondary)
+                .frame(width: 78, alignment: .leading)
+            Menu {
+                ForEach(options.filter { !$0.isEmpty }, id: \.self) { opt in
+                    Button(opt) { value.wrappedValue = opt }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(value.wrappedValue.isEmpty ? emptyText : value.wrappedValue)
+                        .font(.system(size: 14))
+                        .foregroundColor(value.wrappedValue.isEmpty ? Color.secondary : Color.primary)
+                    Spacer(minLength: 2)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 34)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color.gray.opacity(0.35), lineWidth: 1)
+                )
+            }
+        }
+    }
+
     private func row<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(spacing: 8) {
-            Text(title).font(.system(size: 12)).foregroundColor(.secondary).frame(width: 78, alignment: .leading)
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundColor(.secondary)
+                .frame(width: 78, alignment: .leading)
             content()
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
