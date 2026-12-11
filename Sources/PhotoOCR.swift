@@ -7,7 +7,9 @@ enum PhotoOCR {
 
     /// 返回 (日期, "HH:mm")。
     static func timeFrom(_ data: Data) -> (date: Date, clock: String)? {
-        guard let image = UIImage(data: data) else { return nil }
+        guard let raw = UIImage(data: data) else { return nil }
+        // 先缩到最长边 1600，避免大图在设备上把内存/CPU 打爆
+        let image = downscale(raw, maxSide: 1600)
         guard let cg = image.cgImage else { return nil }
 
         let orientation = CGImagePropertyOrientation(image.imageOrientation)
@@ -72,6 +74,19 @@ enum PhotoOCR {
         guard let date = Calendar.current.date(from: comps) else { return nil }
 
         return (date, String(format: "%02d:%02d", hh, mm))
+    }
+
+    private static func downscale(_ image: UIImage, maxSide: CGFloat) -> UIImage {
+        let w = image.size.width, h = image.size.height
+        let side = max(w, h)
+        guard side > maxSide, side > 0 else { return image }
+        let scale = maxSide / side
+        let size = CGSize(width: w * scale, height: h * scale)
+        let fmt = UIGraphicsImageRendererFormat.default()
+        fmt.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: fmt).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 
     // MARK: - 私有

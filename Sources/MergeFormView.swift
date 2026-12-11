@@ -147,40 +147,9 @@ struct MergeFormView: View {
                     col("车站", width: nil) { box(TextField("", text: station)) }
                 }
                 HStack(spacing: 8) {
-                    Button { datePickerKey = key } label: {
-                        Text(Self.dateText(date.wrappedValue))
-                            .font(.system(size: 14))
-                            .foregroundColor(.primary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 10)
-                            .frame(height: 38)
-                            .background(Color.white)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 9)
-                                    .stroke(Color(red: 0.84, green: 0.87, blue: 0.92), lineWidth: 1)
-                            )
-                    }
-                    .sheet(isPresented: Binding(
-                        get: { datePickerKey == key },
-                        set: { if !$0 { datePickerKey = nil } }
-                    )) {
-                        VStack(spacing: 12) {
-                            DatePicker("", selection: date, displayedComponents: .date)
-                                .datePickerStyle(.graphical)
-                                .labelsHidden()
-                                .padding(.horizontal, 8)
-                            Button("完成") { datePickerKey = nil }
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundColor(.white)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 44)
-                                .background(Color.brand)
-                                .cornerRadius(10)
-                                .padding(.horizontal, 16)
-                                .padding(.bottom, 8)
-                        }
-                        .presentationDetents([.medium])
-                    }
+                    DatePicker("", selection: date, displayedComponents: .date)
+                        .labelsHidden()
+                        .datePickerStyle(.compact)
                     box(TextField("", text: clock).keyboardType(.numbersAndPunctuation))
                         .frame(width: 84)
                     PhotosPicker(selection: Binding(
@@ -202,6 +171,17 @@ struct MergeFormView: View {
                             }
                         }
                     }
+                    if photoData[key] != nil {
+                        Button {
+                            photoData[key] = nil
+                            photoItem[key] = nil
+                            photoNote[key] = nil
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 15))
+                                .foregroundColor(Color(red: 0.72, green: 0.75, blue: 0.8))
+                        }
+                    }
                     Spacer(minLength: 0)
                 }
                 if let note = photoNote[key], !note.isEmpty {
@@ -220,7 +200,8 @@ struct MergeFormView: View {
         photoNote[key] = "已存手机"
         let fmt = DateFormatter()
         fmt.dateFormat = "yyyy-MM-dd"
-        if let t = PhotoOCR.timeFrom(data) {
+        let hit = await Task.detached(priority: .userInitiated) { PhotoOCR.timeFrom(data) }.value
+        if let t = hit {
             if key == "kaiche" {
                 work.kaicheDate = t.date
                 work.kaicheClock = t.clock
