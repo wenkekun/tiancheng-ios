@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UIKit
 
 /// 合并页：一张表同时喂「车上工作」和「电子添乘」，控件沿用现有样式。
 struct MergeFormView: View {
@@ -31,6 +32,7 @@ struct MergeFormView: View {
         }
         .environment(\.locale, Locale(identifier: "zh_CN"))
         .background(Color(red: 0.96, green: 0.97, blue: 0.99))
+        .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
         .confirmationDialog("怎么填？", isPresented: Binding(
             get: { askTarget != nil },
             set: { if !$0 { askTarget = nil } }
@@ -323,6 +325,11 @@ struct MergeFormView: View {
         .background(Color.white)
         .cornerRadius(14)
         .shadow(color: Color.brand.opacity(0.08), radius: 10, y: 4)
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                       to: nil, from: nil, for: nil)
     }
 
     private func pickerRow(_ title: String, _ value: Binding<String>, _ options: [String],
