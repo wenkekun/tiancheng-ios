@@ -273,7 +273,13 @@ struct MergeFormView: View {
                         }
                         .buttonStyle(.plain)
                     } else {
-                        Spacer(minLength: 0)
+                        Text("查看照片")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(Color(red: 0.75, green: 0.78, blue: 0.83))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 34)
+                            .background(Color(red: 0.95, green: 0.96, blue: 0.97))
+                            .cornerRadius(8)
                     }
                 }
                 if let note = photoNote[key], !note.isEmpty {
