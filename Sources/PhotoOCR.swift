@@ -45,19 +45,42 @@ enum PhotoOCR {
         }
         guard !obs.isEmpty else { return nil }
 
-        // 水印在左下角：优先「打卡」行、下半部、靠左
-        var best: (score: Int, hit: (date: Date, clock: String))? = nil
+        // 不做区域限制：整张图的文字都参与，用「日期块与时间块的空间距离最近」配对
+        var dates: [(Int, Int, Int, CGRect)] = []
+        var times: [(Int, Int, CGRect)] = []
         for (text, box) in obs {
-            guard let hit = parse(text) else { continue }
-            var score = 0
-            if text.contains("打卡") { score += 6 }
-            if text.contains("月") || text.contains("日") { score += 2 }
-            if box.minY < 0.45 { score += 3 }      // 下半部分
-            if box.minX < 0.5 { score += 1 }       // 靠左
-            if text.contains(":") { score += 1 }
-            if best == nil || score > best!.score { best = (score, hit) }
+            let norm = normalize(text)
+            if let m = firstMatch(#"(\d{4})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})"#, in: norm),
+               let y = Int(m[0]), let mo = Int(m[1]), let da = Int(m[2]),
+               (2000...2100).contains(y) {
+                dates.append((y, mo, da, box))
+            } else if let m = firstMatch(#"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})"#, in: norm),
+                      let y = Int(m[0]), let mo = Int(m[1]), let da = Int(m[2]) {
+                dates.append((y, mo, da, box))
+            }
+            if let m = firstMatch(#"(?<!\d)([01]?\d|2[0-3])\s*[:：]\s*([0-5]\d)(?!\d)"#, in: norm),
+               let hh = Int(m[0]), let mm = Int(m[1]) {
+                times.append((hh, mm, box))
+            }
         }
-        if let b = best { return b.hit }
+
+        if let d = dates.first {
+            var bestT: (Int, Int, CGRect)? = nil
+            var bestD = Double.greatestFiniteMagnitude
+            for t in times {
+                let dx = t.2.midX - d.3.midX, dy = t.2.midY - d.3.midY
+                let dist = dx * dx + dy * dy
+                if dist < bestD { bestD = dist; bestT = t }
+            }
+            if let t = bestT {
+                var comps = DateComponents()
+                comps.year = d.0; comps.month = d.1; comps.day = d.2
+                comps.hour = t.0; comps.minute = t.1
+                if let date = Calendar.current.date(from: comps) {
+                    return (date, String(format: "%02d:%02d", t.0, t.1))
+                }
+            }
+        }
 
         // 同一行没凑齐时，把整段文字拼起来再试
         let joined = obs.map { $0.0 }.joined(separator: " ")
