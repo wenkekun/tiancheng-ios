@@ -3,6 +3,10 @@ import PhotosUI
 import UIKit
 
 /// 合并页：一张表同时喂「车上工作」和「电子添乘」。布局按设计稿：状态条 + 卡片 + 多列。
+private struct ViewerName: Identifiable {
+    let id: String
+}
+
 struct MergeFormView: View {
     /// 非 nil 表示在编辑一条已有记录（保存时覆盖它，而不是新增）
     let editing: LocalRecord?
@@ -67,6 +71,7 @@ struct MergeFormView: View {
     @State private var photoFile: [String: String] = [:]
     @State private var showRecords = false
     @State private var datePickerKey: String? = nil
+    @State private var viewerName: String? = nil
     @ObservedObject private var store = RecordStore.shared
     @State private var showSettings = false
     @Namespace private var segNS
@@ -105,6 +110,12 @@ struct MergeFormView: View {
         }
         .sheet(isPresented: $showRecords) {
             RecordsListView().environmentObject(model)
+        }
+        .fullScreenCover(item: Binding(
+            get: { viewerName.map { ViewerName(id: $0) } },
+            set: { viewerName = $0?.id }
+        )) { ref in
+            photoViewer(ref.id)
         }
         .confirmationDialog(targetTitle(pendingTarget), isPresented: Binding(
             get: { askTarget != nil },
@@ -247,7 +258,23 @@ struct MergeFormView: View {
                     }
                     .buttonStyle(.plain)
                     .opacity(photoFile[key] == nil && photoItem[key] == nil ? 0.35 : 1.0)
-                    Spacer(minLength: 0)
+
+                    if let name = photoFile[key] {
+                        Button {
+                            viewerName = name
+                        } label: {
+                            Text("查看照片")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundColor(.brand)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 34)
+                                .background(Color(red: 0.92, green: 0.95, blue: 1.0))
+                                .cornerRadius(8)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Spacer(minLength: 0)
+                    }
                 }
                 if let note = photoNote[key], !note.isEmpty {
                     Text(note)
@@ -461,6 +488,27 @@ struct MergeFormView: View {
             .frame(height: 42)
             .background(Color.white)
             .cornerRadius(12)
+        }
+    }
+
+    private func photoViewer(_ name: String) -> some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if let data = RecordStore.shared.photoData(name), let img = UIImage(data: data) {
+                Image(uiImage: img).resizable().scaledToFit()
+            }
+            VStack {
+                HStack {
+                    Spacer()
+                    Button { viewerName = nil } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 26))
+                            .foregroundColor(.white.opacity(0.85))
+                    }
+                    .padding(16)
+                }
+                Spacer()
+            }
         }
     }
 

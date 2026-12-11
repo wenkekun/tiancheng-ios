@@ -2,7 +2,6 @@ import SwiftUI
 
 private struct PhotoRef: Identifiable {
     let id: String
-    let names: [String]
 }
 
 /// 本机记录：看照片 / 编辑已存表格 / 单条上传 / 全部上传 / 删除
@@ -57,7 +56,7 @@ struct RecordsListView: View {
                     .environmentObject(model)
             }
             .fullScreenCover(item: $preview) { ref in
-                photoViewer(ref)
+                photoViewer(ref.id)
             }
         }
     }
@@ -79,71 +78,57 @@ struct RecordsListView: View {
                 .font(.system(size: 12))
                 .foregroundColor(.secondary)
 
+            // 照片缩略图：点开看大图
             HStack(spacing: 8) {
-                actionChip("编辑", color: .brand) { editing = rec }
-                actionChip(photoLabel(rec), color: .brand, enabled: hasPhoto(rec)) {
-                    preview = photoRef(rec)
-                }
+                thumb(rec.kaichePhoto, label: "开车")
+                thumb(rec.daodaPhoto, label: "到达")
+                Spacer()
+            }
+
+            HStack(spacing: 14) {
+                Button("编辑") { editing = rec }
+                    .font(.system(size: 13))
                 if rec.status == .uploaded {
-                    actionChip("已上传", color: .secondary, enabled: false) {}
+                    Text("已上传").font(.system(size: 12)).foregroundColor(.secondary)
                 } else {
-                    actionChip("上传到电脑", color: .brand, enabled: model.connected && !working) { upload(rec) }
+                    Button("上传到电脑") { upload(rec) }
+                        .font(.system(size: 13))
+                        .disabled(working || !model.connected)
                 }
-                actionChip("删除", color: .red) { store.remove(rec) }
+                Button(role: .destructive) {
+                    store.remove(rec)
+                } label: {
+                    Text("删除").font(.system(size: 13))
+                }
+                Spacer()
             }
         }
         .padding(.vertical, 4)
     }
 
-    private func hasPhoto(_ rec: LocalRecord) -> Bool {
-        rec.kaichePhoto != nil || rec.daodaPhoto != nil
-    }
-
-    private func photoLabel(_ rec: LocalRecord) -> String {
-        let n = [rec.kaichePhoto, rec.daodaPhoto].compactMap { $0 }.count
-        return n == 0 ? "无照片" : "照片 \(n)"
-    }
-
-    private func photoRef(_ rec: LocalRecord) -> PhotoRef {
-        var names: [String] = []
-        if let n = rec.kaichePhoto { names.append(n) }
-        if let n = rec.daodaPhoto { names.append(n) }
-        return PhotoRef(id: rec.id, names: names)
-    }
-
-    /// 一排四个按钮，等宽铺满
     @ViewBuilder
-    private func actionChip(_ title: String, color: Color, enabled: Bool = true,
-                            action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .frame(height: 32)
-                .foregroundColor(enabled ? color : Color.secondary.opacity(0.6))
-                .background((color == .red ? Color.red : color).opacity(enabled ? 0.10 : 0.05))
-                .cornerRadius(8)
+    private func thumb(_ name: String?, label: String) -> some View {
+        if let name = name, let data = store.photoData(name), let img = UIImage(data: data) {
+            Image(uiImage: img)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 52, height: 52)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(Text(label).font(.system(size: 9)).foregroundColor(.white)
+                    .padding(2).background(Color.black.opacity(0.35))
+                    .cornerRadius(4).padding(3), alignment: .bottomLeading)
+                .onTapGesture { preview = PhotoRef(id: name) }
         }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
     }
 
-    private func photoViewer(_ ref: PhotoRef) -> some View {
+    private func photoViewer(_ name: String) -> some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            TabView {
-                ForEach(ref.names, id: \.self) { name in
-                    if let data = store.photoData(name), let img = UIImage(data: data) {
-                        Image(uiImage: img)
-                            .resizable()
-                            .scaledToFit()
-                            .tag(name)
-                    }
-                }
+            if let data = store.photoData(name), let img = UIImage(data: data) {
+                Image(uiImage: img)
+                    .resizable()
+                    .scaledToFit()
             }
-            .tabViewStyle(.page)
             VStack {
                 HStack {
                     Spacer()
