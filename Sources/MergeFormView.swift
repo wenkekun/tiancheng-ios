@@ -11,7 +11,7 @@ struct MergeFormView: View {
     @State private var pendingTarget = ""
     @State private var photoItem: [String: PhotosPickerItem] = [:]
     @State private var photoNote: [String: String] = [:]
-    @State private var photoData: [String: Data] = [:]
+    @State private var photoFile: [String: String] = [:]
     @State private var showRecords = false
     @State private var datePickerKey: String? = nil
     @ObservedObject private var store = RecordStore.shared
@@ -150,8 +150,19 @@ struct MergeFormView: View {
                     DatePicker("", selection: date, displayedComponents: .date)
                         .labelsHidden()
                         .datePickerStyle(.compact)
-                    box(TextField("", text: clock).keyboardType(.numbersAndPunctuation))
+                    box(TextField("", text: clock).keyboardType(.numberPad))
                         .frame(width: 84)
+                        .onChange(of: clock.wrappedValue) { v in
+                            let digits = v.filter { $0.isNumber }
+                            if digits.count == 4 {
+                                let hh = digits.prefix(2)
+                                let mm = digits.suffix(2)
+                                let fixed = "\(hh):\(mm)"
+                                if clock.wrappedValue != fixed { clock.wrappedValue = fixed }
+                            } else if digits.count > 4 {
+                                clock.wrappedValue = String(digits.prefix(4))
+                            }
+                        }
                     PhotosPicker(selection: Binding(
                         get: { photoItem[key] },
                         set: { photoItem[key] = $0 }
@@ -171,11 +182,22 @@ struct MergeFormView: View {
                             }
                         }
                     }
-                    if photoData[key] != nil {
+                    if photoFile[key] != nil {
                         Button {
-                            photoData[key] = nil
+                            Task { await recognize(key: key) }
+                        } label: {
+                            Text("识别")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(.brand)
+                                .padding(.horizontal, 8)
+                                .frame(height: 30)
+                                .background(Color(red: 0.92, green: 0.95, blue: 1.0))
+                                .cornerRadius(7)
+                        }
+                        Button {
+                            if let n = photoFile[key] { RecordStore.shared.deletePhoto(n) }
+                            photoFile[key] = nil
                             photoItem[key] = nil
-                            photoNote[key] = nil
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 15))
@@ -196,24 +218,37 @@ struct MergeFormView: View {
 
     /// 选完照片：只存手机，并用手机本地识别照片上的时间（不联网、不传电脑）
     private func loadPhoto(data: Data, key: String) async {
-        photoData[key] = data
-        photoNote[key] = "已存手机"
-        let fmt = DateFormatter()
-        fmt.dateFormat = "yyyy-MM-dd"
-        let hit = await Task.detached(priority: .userInitiated) { PhotoOCR.timeFrom(data) }.value
-        if let t = hit {
-            if key == "kaiche" {
-                work.kaicheDate = t.date
-                work.kaicheClock = t.clock
-            } else {
-                work.daodaDate = t.date
-                work.daodaClock = t.clock
-            }
-            photoNote[key] = "已存 · 识别 \(fmt.string(from: t.date)) \(t.clock)"
+        if let name = RecordStore.shared.savePhoto(data, recordID: "draft", kind: key) {
+            photoFile[key] = name
+            photoNote[key] = "已存手机 · 点「识别」读时间"
         } else {
-            photoNote[key] = "已存手机 · 没认出时间，请手填"
+            photoNote[key] = "保存失败"
         }
     }
+    /// 点「识别」才跑 OCR（后台线程，失败只提示不崩）
+    private func recognize(key: String) async {
+        guard let name = photoFile[key], let data = RecordStore.shared.photoData(name) else { return }
+        photoNote[key] = "识别中…"
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM-dd"
+        let hit = await Task.detached(priority: .userInitiated) { () -> (Date, String)? in
+            guard let t = PhotoOCR.timeFrom(data) else { return nil }
+            return (t.date, t.clock)
+        }.value
+        guard let t = hit else {
+            photoNote[key] = "没认出时间，请手填"
+            return
+        }
+        if key == "kaiche" {
+            work.kaicheDate = t.0
+            work.kaicheClock = t.1
+        } else {
+            work.daodaDate = t.0
+            work.daodaClock = t.1
+        }
+        photoNote[key] = "已识别 \(fmt.string(from: t.0)) \(t.1)"
+    }
+
 
     // MARK: - 编组
     private var carCard: some View {
@@ -413,16 +448,16 @@ struct MergeFormView: View {
         r.jianyi = coach.jianyi
         r.liangdian = coach.liangdian
         r.scores = coach.scores
-        if let d = photoData["kaiche"] {
+        if let d = RecordStore.shared.photoData(photoFile["kaiche"]) {
             r.kaichePhoto = RecordStore.shared.savePhoto(d, recordID: r.id, kind: "kaiche")
         }
-        if let d = photoData["daoda"] {
+        if let d = RecordStore.shared.photoData(photoFile["daoda"]) {
             r.daodaPhoto = RecordStore.shared.savePhoto(d, recordID: r.id, kind: "daoda")
         }
         RecordStore.shared.upsert(r)
         model.jobMessage = "已存到手机（共 \(RecordStore.shared.records.count) 条）"
         model.errorText = nil
-        photoData = [:]
+        photoFile = [:]
         photoNote = [:]
     }
 
