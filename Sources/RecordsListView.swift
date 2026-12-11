@@ -90,11 +90,11 @@ struct RecordsListView: View {
             HStack(spacing: 12) {
                 Button(action: { editing = rec }) {
                     Text("编辑").font(.system(size: 13, weight: .medium))
-                        .foregroundColor(Theme.brand)
+                        .foregroundColor(Color.brand)
                         .frame(width: 62, height: 32)
                         .background(
                             Capsule().fill(Color.white)
-                                .overlay(Capsule().stroke(Theme.brand.opacity(0.7), lineWidth: 1))
+                                .overlay(Capsule().stroke(Color.brand.opacity(0.7), lineWidth: 1))
                         )
                 }
                 .buttonStyle(.plain)
