@@ -1,6 +1,10 @@
 import SwiftUI
 
-/// 本机记录列表：单条上传 / 全部上传 / 删除
+private struct PhotoRef: Identifiable {
+    let id: String
+}
+
+/// 本机记录：看照片 / 编辑已存表格 / 单条上传 / 全部上传 / 删除
 struct RecordsListView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -8,6 +12,8 @@ struct RecordsListView: View {
     @ObservedObject private var store = RecordStore.shared
     @State private var working = false
     @State private var tip = ""
+    @State private var editing: LocalRecord? = nil
+    @State private var preview: PhotoRef? = nil
 
     var body: some View {
         NavigationView {
@@ -45,11 +51,18 @@ struct RecordsListView: View {
                         .background(Color.white.opacity(0.9))
                 }
             }
+            .sheet(item: $editing) { rec in
+                MergeFormView(editing: rec)
+                    .environmentObject(model)
+            }
+            .fullScreenCover(item: $preview) { ref in
+                photoViewer(ref.id)
+            }
         }
     }
 
     private func row(_ rec: LocalRecord) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(rec.title)
                     .font(.system(size: 15, weight: .semibold))
@@ -64,7 +77,17 @@ struct RecordsListView: View {
             Text(rec.subtitle)
                 .font(.system(size: 12))
                 .foregroundColor(.secondary)
+
+            // 照片缩略图：点开看大图
+            HStack(spacing: 8) {
+                thumb(rec.kaichePhoto, label: "开车")
+                thumb(rec.daodaPhoto, label: "到达")
+                Spacer()
+            }
+
             HStack(spacing: 14) {
+                Button("编辑") { editing = rec }
+                    .font(.system(size: 13))
                 if rec.status == .uploaded {
                     Text("已上传").font(.system(size: 12)).foregroundColor(.secondary)
                 } else {
@@ -81,6 +104,46 @@ struct RecordsListView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private func thumb(_ name: String?, label: String) -> some View {
+        if let name = name, let data = store.photoData(name), let img = UIImage(data: data) {
+            Image(uiImage: img)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 52, height: 52)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(Text(label).font(.system(size: 9)).foregroundColor(.white)
+                    .padding(2).background(Color.black.opacity(0.35))
+                    .cornerRadius(4).padding(3), alignment: .bottomLeading)
+                .onTapGesture { preview = PhotoRef(id: name) }
+        }
+    }
+
+    private func photoViewer(_ name: String) -> some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if let data = store.photoData(name), let img = UIImage(data: data) {
+                Image(uiImage: img)
+                    .resizable()
+                    .scaledToFit()
+            }
+            VStack {
+                HStack {
+                    Spacer()
+                    Button {
+                        preview = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 26))
+                            .foregroundColor(.white.opacity(0.85))
+                    }
+                    .padding(16)
+                }
+                Spacer()
+            }
+        }
     }
 
     private func statusText(_ s: LocalRecord.Status) -> String {

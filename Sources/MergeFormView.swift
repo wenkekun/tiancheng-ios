@@ -4,6 +4,59 @@ import UIKit
 
 /// 合并页：一张表同时喂「车上工作」和「电子添乘」。布局按设计稿：状态条 + 卡片 + 多列。
 struct MergeFormView: View {
+    /// 非 nil 表示在编辑一条已有记录（保存时覆盖它，而不是新增）
+    let editing: LocalRecord?
+
+    init(editing: LocalRecord? = nil) {
+        self.editing = editing
+        guard let r = editing else { return }
+
+        var w = WorkDraft()
+        w.kaicheStation = r.kaicheStation
+        w.kaicheDate = Self.parseDate(r.kaicheDate)
+        w.kaicheClock = r.kaicheClock
+        w.kaicheType = r.kaicheType.isEmpty ? "无" : r.kaicheType
+        w.kaicheCheci = r.kaicheNo
+        w.daodaStation = r.daodaStation
+        w.daodaDate = Self.parseDate(r.daodaDate)
+        w.daodaClock = r.daodaClock
+        w.daodaType = r.daodaType.isEmpty ? "无" : r.daodaType
+        w.daodaCheci = r.daodaNo
+
+        var c = CoachDraft()
+        c.model = r.model
+        c.number = r.number
+        c.checiType = r.checiType.isEmpty ? "无" : r.checiType
+        c.checiNo = r.checiNo
+        c.line = r.line
+        c.crew = r.crew
+        c.zhidao = r.zhidao
+        c.liangshu = r.liangshu
+        c.zongzhong = r.zongzhong
+        c.jichang = r.jichang
+        c.buzu = r.buzu
+        c.jianyi = r.jianyi
+        c.liangdian = r.liangdian
+        c.scores = r.scores
+
+        _work = State(initialValue: w)
+        _coach = State(initialValue: c)
+
+        var files: [String: String] = [:]
+        var notes: [String: String] = [:]
+        if let n = r.kaichePhoto { files["kaiche"] = n; notes["kaiche"] = "已存手机" }
+        if let n = r.daodaPhoto { files["daoda"] = n; notes["daoda"] = "已存手机" }
+        _photoFile = State(initialValue: files)
+        _photoNote = State(initialValue: notes)
+    }
+
+    private static func parseDate(_ s: String) -> Date {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyyMMdd"
+        return f.date(from: s) ?? Date()
+    }
+
     @EnvironmentObject private var model: AppModel
     @State private var work = WorkDraft()
     @State private var coach = CoachDraft()
@@ -412,9 +465,11 @@ struct MergeFormView: View {
     }
 
     private func saveToPhone() {
-        var r = LocalRecord()
-        r.mode = "both"
-        r.status = .pending
+        var r = editing ?? LocalRecord()
+        if editing == nil {
+            r.mode = "both"
+            r.status = .pending
+        }
         r.model = coach.model
         r.number = coach.number
         r.checiType = coach.checiType
@@ -439,17 +494,23 @@ struct MergeFormView: View {
         r.jianyi = coach.jianyi
         r.liangdian = coach.liangdian
         r.scores = coach.scores
-        if let d = RecordStore.shared.photoData(photoFile["kaiche"]) {
+        if let name = photoFile["kaiche"], name != r.kaichePhoto,
+           let d = RecordStore.shared.photoData(name) {
             r.kaichePhoto = RecordStore.shared.savePhoto(d, recordID: r.id, kind: "kaiche")
         }
-        if let d = RecordStore.shared.photoData(photoFile["daoda"]) {
+        if let name = photoFile["daoda"], name != r.daodaPhoto,
+           let d = RecordStore.shared.photoData(name) {
             r.daodaPhoto = RecordStore.shared.savePhoto(d, recordID: r.id, kind: "daoda")
         }
         RecordStore.shared.upsert(r)
-        model.jobMessage = "已存到手机（共 \(RecordStore.shared.records.count) 条）"
+        model.jobMessage = editing == nil
+            ? "已存到手机（共 \(RecordStore.shared.records.count) 条）"
+            : "已保存修改"
         model.errorText = nil
-        photoFile = [:]
-        photoNote = [:]
+        if editing == nil {
+            photoFile = [:]
+            photoNote = [:]
+        }
     }
 
     // MARK: - 小组件
