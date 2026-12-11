@@ -11,7 +11,11 @@ struct MergeFormView: View {
     @State private var pendingTarget = ""
     @State private var photoItem: [String: PhotosPickerItem] = [:]
     @State private var photoNote: [String: String] = [:]
+    @State private var photoData: [String: Data] = [:]
+    @State private var showRecords = false
+    @ObservedObject private var store = RecordStore.shared
     @State private var showSettings = false
+    @Namespace private var segNS
 
     private let brands = ["FXD3J", "FXD1J", "KZ25TA"]
     private let types = ["无", "C", "D", "0D", "DJ"]
@@ -32,6 +36,7 @@ struct MergeFormView: View {
                 carCard
                 textCard
                 rateCard
+                recordsBar
                 actionBar
             }
             .padding(.horizontal, 14)
@@ -43,6 +48,9 @@ struct MergeFormView: View {
         .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
         .sheet(isPresented: $showSettings) {
             SettingsView().environmentObject(model)
+        }
+        .sheet(isPresented: $showRecords) {
+            RecordsListView().environmentObject(model)
         }
         .confirmationDialog(targetTitle(pendingTarget), isPresented: Binding(
             get: { askTarget != nil },
@@ -108,9 +116,10 @@ struct MergeFormView: View {
                             segButton("是")
                             segButton("否")
                         }
+                        .padding(2)
                         .frame(height: 34)
                         .background(Color(red: 0.94, green: 0.96, blue: 0.99))
-                        .cornerRadius(8)
+                        .cornerRadius(9)
                     }
                 }
             }
@@ -153,7 +162,7 @@ struct MergeFormView: View {
                         Task {
                             if let data = try? await item.loadTransferable(type: Data.self) {
                                 photoNote[key] = "已选"
-                                await upload(data: data, key: key)
+                                await loadPhoto(data: data, key: key)
                             }
                         }
                     }
@@ -166,21 +175,23 @@ struct MergeFormView: View {
         }
     }
 
-    private func upload(data: Data, key: String) async {
-        let stage = key == "kaiche" ? "depart" : "arrive"
-        let station = key == "kaiche" ? work.kaicheStation : work.daodaStation
-        let train = key == "kaiche"
-            ? WorkDraft.combine(work.kaicheType, work.kaicheCheci)
-            : WorkDraft.combine(work.daodaType, work.daodaCheci)
-        let dep = WorkDraft.combine(work.kaicheType, work.kaicheCheci)
-        let arr = WorkDraft.combine(work.daodaType, work.daodaCheci)
-        let when = "\(WorkDraft.ymd(key == "kaiche" ? work.kaicheDate : work.daodaDate))\(key == "kaiche" ? work.kaicheClock : work.daodaClock)"
-        do {
-            let res = try await model.uploadPhoto(data, stage: stage, station: station,
-                                                  train: train, dep: dep, arr: arr, when: when)
-            photoNote[key] = "已传 \(res.name)"
-        } catch {
-            photoNote[key] = "失败"
+    /// 选完照片：只存手机，并用手机本地识别照片上的时间（不联网、不传电脑）
+    private func loadPhoto(data: Data, key: String) async {
+        photoData[key] = data
+        photoNote[key] = "已存手机"
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM-dd"
+        if let t = PhotoOCR.timeFrom(data) {
+            if key == "kaiche" {
+                work.kaicheDate = t.date
+                work.kaicheClock = t.clock
+            } else {
+                work.daodaDate = t.date
+                work.daodaClock = t.clock
+            }
+            photoNote[key] = "已存 · 识别 \(fmt.string(from: t.date)) \(t.clock)"
+        } else {
+            photoNote[key] = "已存手机 · 没认出时间，请手填"
         }
     }
 
@@ -296,8 +307,7 @@ struct MergeFormView: View {
     private func fillButton(_ title: String, target: String, primary: Bool) -> some View {
         Button {
             if target == "save" {
-                model.enqueue(work: work)
-                model.enqueue(coach: coach)
+                saveToPhone()
             } else {
                 pendingTarget = target
                 askTarget = target
@@ -335,6 +345,65 @@ struct MergeFormView: View {
                 if mode != "fill" { await model.submit(mode: "cc", action: mode) }
             }
         }
+    }
+
+    // MARK: - 本机记录入口 + 存到手机
+    private var recordsBar: some View {
+        Button { showRecords = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "tray.full").font(.system(size: 13))
+                Text("本机记录 \(store.records.count) 条").font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Text("查看 / 上传").font(.system(size: 12)).foregroundColor(.secondary)
+                Image(systemName: "chevron.right").font(.system(size: 11)).foregroundColor(.secondary)
+            }
+            .foregroundColor(.brand)
+            .padding(.horizontal, 12)
+            .frame(height: 42)
+            .background(Color.white)
+            .cornerRadius(12)
+        }
+    }
+
+    private func saveToPhone() {
+        var r = LocalRecord()
+        r.mode = "both"
+        r.status = .pending
+        r.model = coach.model
+        r.number = coach.number
+        r.checiType = coach.checiType
+        r.checiNo = coach.checiNo
+        r.line = coach.line
+        r.crew = coach.crew
+        r.zhidao = coach.zhidao
+        r.kaicheStation = work.kaicheStation
+        r.kaicheDate = WorkDraft.ymd(work.kaicheDate)
+        r.kaicheClock = work.kaicheClock
+        r.kaicheType = work.kaicheType
+        r.kaicheNo = work.kaicheCheci
+        r.daodaStation = work.daodaStation
+        r.daodaDate = WorkDraft.ymd(work.daodaDate)
+        r.daodaClock = work.daodaClock
+        r.daodaType = work.daodaType
+        r.daodaNo = work.daodaCheci
+        r.liangshu = coach.liangshu
+        r.zongzhong = coach.zongzhong
+        r.jichang = coach.jichang
+        r.buzu = coach.buzu
+        r.jianyi = coach.jianyi
+        r.liangdian = coach.liangdian
+        r.scores = coach.scores
+        if let d = photoData["kaiche"] {
+            r.kaichePhoto = RecordStore.shared.savePhoto(d, recordID: r.id, kind: "kaiche")
+        }
+        if let d = photoData["daoda"] {
+            r.daodaPhoto = RecordStore.shared.savePhoto(d, recordID: r.id, kind: "daoda")
+        }
+        RecordStore.shared.upsert(r)
+        model.jobMessage = "已存到手机（共 \(RecordStore.shared.records.count) 条）"
+        model.errorText = nil
+        photoData = [:]
+        photoNote = [:]
     }
 
     // MARK: - 小组件
@@ -377,15 +446,20 @@ struct MergeFormView: View {
     private func segButton(_ title: String) -> some View {
         let on = coach.zhidao == title
         return Button {
-            coach.zhidao = title
+            withAnimation(.easeInOut(duration: 0.18)) { coach.zhidao = title }
         } label: {
-            Text(title)
-                .font(.system(size: 13, weight: on ? .semibold : .regular))
-                .foregroundColor(on ? .white : .secondary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 34)
-                .background(on ? Color.brand : Color.clear)
-                .cornerRadius(8)
+            ZStack {
+                if on {
+                    RoundedRectangle(cornerRadius: 7)
+                        .fill(Color.brand)
+                        .matchedGeometryEffect(id: "segThumb", in: segNS)
+                }
+                Text(title)
+                    .font(.system(size: 13, weight: on ? .semibold : .regular))
+                    .foregroundColor(on ? .white : .secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 30)
         }
         .buttonStyle(.plain)
     }

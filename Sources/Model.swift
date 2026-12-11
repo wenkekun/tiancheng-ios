@@ -593,3 +593,98 @@ final class AppModel: ObservableObject {
     }
 }
 
+
+// MARK: - 本地记录 → 上传到电脑
+extension AppModel {
+    static func workPayload(_ r: LocalRecord) -> [String: Any] {
+        let kc = r.kaicheType == "无" ? r.kaicheNo : r.kaicheType + r.kaicheNo
+        let dd = r.daodaType == "无" ? r.daodaNo : r.daodaType + r.daodaNo
+        return [
+            "mode": "work",
+            "kaiche_date": r.kaicheDate,
+            "kaiche_clock": r.kaicheClock,
+            "kaiche_station": r.kaicheStation,
+            "kaiche_checi": kc,
+            "daoda_date": r.daodaDate,
+            "daoda_clock": r.daodaClock,
+            "daoda_station": r.daodaStation,
+            "daoda_checi": dd,
+            "remark": "",
+        ]
+    }
+
+    static func ccPayload(_ r: LocalRecord) -> [String: Any] {
+        [
+            "mode": "cc",
+            "model": r.model,
+            "number": r.number,
+            "checi_type": r.checiType,
+            "checi_no": r.checiNo,
+            "line": r.line,
+            "qujian_a": r.kaicheStation,
+            "qujian_b": r.daodaStation,
+            "start_date": r.kaicheDate,
+            "start_clock": r.kaicheClock,
+            "end_date": r.daodaDate,
+            "end_clock": r.daodaClock,
+            "liangshu": r.liangshu,
+            "zongzhong": r.zongzhong,
+            "jichang": r.jichang,
+            "crew": r.crew,
+            "zhidao": r.zhidao,
+            "buzu": r.buzu,
+            "jianyi": r.jianyi,
+            "liangdian": r.liangdian,
+            "deduct": r.scores.filter { $0.value < 10 }.keys.sorted(),
+            "scores": r.scores,
+        ]
+    }
+
+    /// 上传一条本地记录：先补传照片，再填表（both 时两张表都填），成功后标记已上传
+    func uploadLocal(_ rec: LocalRecord, action: String = "save") async -> Bool {
+        guard connected else { errorText = "未连接电脑"; return false }
+        guard !busy else { return false }
+        busy = true
+        errorText = nil
+        defer { busy = false }
+        do {
+            try await pushLocalPhotos(rec)
+            if rec.mode != "cc" { try await fillOnce(Self.workPayload(rec)) }
+            if rec.mode != "work" { try await fillOnce(Self.ccPayload(rec)) }
+            if action == "submit" {
+                let m = rec.mode == "cc" ? "cc" : "work"
+                _ = try await postJSON("api/submit", body: ["mode": m, "action": "submit"])
+            }
+            RecordStore.shared.setStatus(rec, .uploaded)
+            return true
+        } catch {
+            errorText = message(for: error)
+            return false
+        }
+    }
+
+    private func fillOnce(_ payload: [String: Any]) async throws {
+        let data = try await postJSON("api/fill", body: payload)
+        if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let ok = obj["ok"] as? Bool, ok == false {
+            throw APIError.http(200, (obj["error"] as? String) ?? "填入失败")
+        }
+        _ = await waitUntilDone()
+    }
+
+    private func pushLocalPhotos(_ rec: LocalRecord) async throws {
+        let store = RecordStore.shared
+        let dep = Self.workPayload(rec)["kaiche_checi"] as? String ?? ""
+        let arr = Self.workPayload(rec)["daoda_checi"] as? String ?? ""
+        if let d = store.photoData(rec.kaichePhoto) {
+            _ = try await uploadPhoto(d, stage: "drive", station: rec.kaicheStation,
+                                      train: dep, dep: dep, arr: arr,
+                                      when: rec.kaicheDate.replacingOccurrences(of: "-", with: "") + rec.kaicheClock)
+        }
+        if let d = store.photoData(rec.daodaPhoto) {
+            _ = try await uploadPhoto(d, stage: "arrive", station: rec.daodaStation,
+                                      train: arr, dep: dep, arr: arr,
+                                      when: rec.daodaDate.replacingOccurrences(of: "-", with: "") + rec.daodaClock)
+        }
+    }
+}

@@ -1,0 +1,130 @@
+import SwiftUI
+
+/// 本机记录列表：单条上传 / 全部上传 / 删除
+struct RecordsListView: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+
+    @ObservedObject private var store = RecordStore.shared
+    @State private var working = false
+    @State private var tip = ""
+
+    var body: some View {
+        NavigationView {
+            List {
+                if store.records.isEmpty {
+                    Text("还没有记录。填好点「存到手机」就会出现在这里。")
+                        .font(.system(size: 13))
+                        .foregroundColor(.secondary)
+                        .padding(.vertical, 8)
+                } else {
+                    ForEach(store.records) { rec in
+                        row(rec)
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .navigationTitle("记录（\(store.records.count)）")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(working ? "上传中…" : "全部上传") { uploadAll() }
+                        .disabled(working || !model.connected || store.records.filter { $0.status != .uploaded }.isEmpty)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if !tip.isEmpty {
+                    Text(tip)
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                        .padding(10)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.white.opacity(0.9))
+                }
+            }
+        }
+    }
+
+    private func row(_ rec: LocalRecord) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(rec.title)
+                    .font(.system(size: 15, weight: .semibold))
+                Spacer()
+                Text(statusText(rec.status))
+                    .font(.system(size: 11))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(statusColor(rec.status))
+                    .cornerRadius(6)
+            }
+            Text(rec.subtitle)
+                .font(.system(size: 12))
+                .foregroundColor(.secondary)
+            HStack(spacing: 14) {
+                if rec.status == .uploaded {
+                    Text("已上传").font(.system(size: 12)).foregroundColor(.secondary)
+                } else {
+                    Button("上传到电脑") { upload(rec) }
+                        .font(.system(size: 13))
+                        .disabled(working || !model.connected)
+                }
+                Button(role: .destructive) {
+                    store.remove(rec)
+                } label: {
+                    Text("删除").font(.system(size: 13))
+                }
+                Spacer()
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func statusText(_ s: LocalRecord.Status) -> String {
+        switch s {
+        case .draft: return "草稿"
+        case .pending: return "待上传"
+        case .uploaded: return "已上传"
+        }
+    }
+
+    private func statusColor(_ s: LocalRecord.Status) -> Color {
+        switch s {
+        case .draft: return Color(red: 0.93, green: 0.94, blue: 0.96)
+        case .pending: return Color(red: 1.0, green: 0.95, blue: 0.83)
+        case .uploaded: return Color(red: 0.88, green: 0.96, blue: 0.90)
+        }
+    }
+
+    private func upload(_ rec: LocalRecord) {
+        guard !working else { return }
+        working = true
+        tip = "正在上传 \(rec.title)…"
+        Task {
+            let ok = await model.uploadLocal(rec, action: "save")
+            await MainActor.run {
+                working = false
+                tip = ok ? "\(rec.title) 已填入电脑" : (model.errorText ?? "上传失败")
+            }
+        }
+    }
+
+    private func uploadAll() {
+        guard !working else { return }
+        working = true
+        Task {
+            var done = 0
+            for rec in RecordStore.shared.records where rec.status != .uploaded {
+                await MainActor.run { tip = "正在上传 \(done + 1)/\(RecordStore.shared.records.filter { $0.status != .uploaded }.count)…" }
+                if await model.uploadLocal(rec, action: "save") { done += 1 }
+            }
+            await MainActor.run {
+                working = false
+                tip = "已上传 \(done) 条"
+            }
+        }
+    }
+}
