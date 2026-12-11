@@ -11,6 +11,7 @@ struct MergeFormView: View {
     @State private var pendingTarget = ""
     @State private var photoItem: [String: PhotosPickerItem] = [:]
     @State private var photoNote: [String: String] = [:]
+    @State private var showSettings = false
 
     private let brands = ["FXD3J", "FXD1J", "KZ25TA"]
     private let types = ["无", "C", "D", "0D", "DJ"]
@@ -40,6 +41,9 @@ struct MergeFormView: View {
         .environment(\.locale, Locale(identifier: "zh_CN"))
         .background(Color(red: 0.96, green: 0.97, blue: 0.99))
         .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
+        .sheet(isPresented: $showSettings) {
+            SettingsView().environmentObject(model)
+        }
         .confirmationDialog(targetTitle(pendingTarget), isPresented: Binding(
             get: { askTarget != nil },
             set: { if !$0 { askTarget = nil } }
@@ -68,6 +72,13 @@ struct MergeFormView: View {
             Button("清空") { clearAll() }
                 .font(.system(size: 13))
                 .foregroundColor(.brand)
+            Button {
+                showSettings = true
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 15))
+                    .foregroundColor(.secondary)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
