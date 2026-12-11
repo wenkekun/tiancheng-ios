@@ -39,14 +39,29 @@ enum PhotoOCR {
             return nil
         }
 
-        let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-        guard !lines.isEmpty else { return nil }
-
-        if let hit = parse(lines.joined(separator: " ")) { return hit }
-        for line in lines {
-            if let hit = parse(line) { return hit }
+        let obs = (request.results ?? []).compactMap { o -> (String, CGRect)? in
+            guard let t = o.topCandidates(1).first?.string else { return nil }
+            return (t, o.boundingBox)
         }
-        return nil
+        guard !obs.isEmpty else { return nil }
+
+        // 水印在左下角：优先「打卡」行、下半部、靠左
+        var best: (score: Int, hit: (date: Date, clock: String))? = nil
+        for (text, box) in obs {
+            guard let hit = parse(text) else { continue }
+            var score = 0
+            if text.contains("打卡") { score += 6 }
+            if text.contains("月") || text.contains("日") { score += 2 }
+            if box.minY < 0.45 { score += 3 }      // 下半部分
+            if box.minX < 0.5 { score += 1 }       // 靠左
+            if text.contains(":") { score += 1 }
+            if best == nil || score > best!.score { best = (score, hit) }
+        }
+        if let b = best { return b.hit }
+
+        // 同一行没凑齐时，把整段文字拼起来再试
+        let joined = obs.map { $0.0 }.joined(separator: " ")
+        return parse(joined)
     }
 
     // MARK: - EXIF 兜底
