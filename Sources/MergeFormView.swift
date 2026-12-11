@@ -184,17 +184,6 @@ struct MergeFormView: View {
                     }
                     if photoFile[key] != nil {
                         Button {
-                            Task { await recognize(key: key) }
-                        } label: {
-                            Text("识别")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(.brand)
-                                .padding(.horizontal, 8)
-                                .frame(height: 30)
-                                .background(Color(red: 0.92, green: 0.95, blue: 1.0))
-                                .cornerRadius(7)
-                        }
-                        Button {
                             if let n = photoFile[key] { RecordStore.shared.deletePhoto(n) }
                             photoFile[key] = nil
                             photoItem[key] = nil
@@ -216,11 +205,12 @@ struct MergeFormView: View {
         }
     }
 
-    /// 选完照片：只存手机，并用手机本地识别照片上的时间（不联网、不传电脑）
+    /// 选完照片：只存手机，并立刻在手机本地识别照片上的时间（不联网、不传电脑）
     private func loadPhoto(data: Data, key: String) async {
         if let name = RecordStore.shared.savePhoto(data, recordID: "draft", kind: key) {
             photoFile[key] = name
-            photoNote[key] = "已存手机 · 点「识别」读时间"
+            photoNote[key] = "已存手机 · 识别中…"
+            await recognize(key: key)
         } else {
             photoNote[key] = "保存失败"
         }
