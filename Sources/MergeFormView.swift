@@ -141,7 +141,7 @@ struct MergeFormView: View {
                 ), matching: .images) {
                     Image(systemName: "photo.on.rectangle").font(.system(size: 16))
                 }
-                .onChange(of: photoItem[key]) { _, item in
+                .onChange(of: photoItem[key]) { item in
                     guard let item = item else { return }
                     Task {
                         if let data = try? await item.loadTransferable(type: Data.self) {
