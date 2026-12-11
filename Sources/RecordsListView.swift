@@ -13,11 +13,13 @@ struct RecordsListView: View {
     @State private var working = false
     @State private var tip = ""
     @State private var editing: LocalRecord? = nil
+    @State private var confirmDelete: LocalRecord? = nil
     @State private var preview: PhotoRef? = nil
 
     var body: some View {
         NavigationView {
             List {
+
                 if store.records.isEmpty {
                     Text("还没有记录。填好点「存到手机」就会出现在这里。")
                         .font(.system(size: 13))
@@ -85,9 +87,18 @@ struct RecordsListView: View {
                 Spacer()
             }
 
-            HStack(spacing: 14) {
-                Button("编辑") { editing = rec }
-                    .font(.system(size: 13))
+            HStack(spacing: 12) {
+                Button(action: { editing = rec }) {
+                    Text("编辑").font(.system(size: 13, weight: .medium))
+                        .foregroundColor(Theme.brand)
+                        .frame(width: 62, height: 32)
+                        .background(
+                            Capsule().fill(Color.white)
+                                .overlay(Capsule().stroke(Theme.brand.opacity(0.7), lineWidth: 1))
+                        )
+                }
+                .buttonStyle(.plain)
+
                 if rec.status == .uploaded {
                     Text("已上传").font(.system(size: 12)).foregroundColor(.secondary)
                 } else {
@@ -95,15 +106,33 @@ struct RecordsListView: View {
                         .font(.system(size: 13))
                         .disabled(working || !model.connected)
                 }
-                Button(role: .destructive) {
-                    store.remove(rec)
-                } label: {
-                    Text("删除").font(.system(size: 13))
+
+                Button(action: { confirmDelete = rec }) {
+                    Text("删除").font(.system(size: 13, weight: .medium))
+                        .foregroundColor(Color(red: 0.80, green: 0.22, blue: 0.24))
+                        .frame(width: 62, height: 32)
+                        .background(
+                            Capsule().fill(Color.white)
+                                .overlay(Capsule().stroke(Color(red: 0.90, green: 0.55, blue: 0.55), lineWidth: 1))
+                        )
                 }
+                .buttonStyle(.plain)
                 Spacer()
             }
         }
         .padding(.vertical, 4)
+        .confirmationDialog("确定删除这条记录？", isPresented: Binding(
+            get: { confirmDelete?.id == rec.id },
+            set: { if !$0 { confirmDelete = nil } }
+        ), titleVisibility: .visible) {
+            Button("删除", role: .destructive) {
+                store.remove(rec)
+                confirmDelete = nil
+            }
+            Button("取消", role: .cancel) { confirmDelete = nil }
+        } message: {
+            Text("删掉之后手机上就找不回来了。")
+        }
     }
 
     @ViewBuilder
