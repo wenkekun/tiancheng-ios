@@ -698,12 +698,14 @@ extension AppModel {
         let store = RecordStore.shared
         let dep = Self.workPayload(rec)["kaiche_checi"] as? String ?? ""
         let arr = Self.workPayload(rec)["daoda_checi"] as? String ?? ""
-        if let d = store.photoData(rec.kaichePhoto) {
+        if let name = rec.kaichePhoto, !name.isEmpty {
+            guard let d = store.photoData(name) else { throw APIError.http(0, "开车的照片在手机里找不到了，请重选") }
             _ = try await uploadPhoto(d, stage: "drive", station: rec.kaicheStation,
                                       train: dep, dep: dep, arr: arr,
                                       when: rec.kaicheDate.replacingOccurrences(of: "-", with: "") + rec.kaicheClock)
         }
-        if let d = store.photoData(rec.daodaPhoto) {
+        if let name = rec.daodaPhoto, !name.isEmpty {
+            guard let d = store.photoData(name) else { throw APIError.http(0, "到达的照片在手机里找不到了，请重选") }
             _ = try await uploadPhoto(d, stage: "arrive", station: rec.daodaStation,
                                       train: arr, dep: dep, arr: arr,
                                       when: rec.daodaDate.replacingOccurrences(of: "-", with: "") + rec.daodaClock)
