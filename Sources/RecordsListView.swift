@@ -88,7 +88,7 @@ struct RecordsListView: View {
             }
 
             HStack(spacing: 12) {
-                Button(action: { editing = rec }) {
+                Button { editing = rec } label: {
                     Text("编辑").font(.system(size: 13, weight: .medium))
                         .foregroundColor(Color.brand)
                         .frame(width: 62, height: 32)
@@ -107,7 +107,7 @@ struct RecordsListView: View {
                         .disabled(working || !model.connected)
                 }
 
-                Button(action: { confirmDelete = rec }) {
+                Button { confirmDelete = rec } label: {
                     Text("删除").font(.system(size: 13, weight: .medium))
                         .foregroundColor(Color(red: 0.80, green: 0.22, blue: 0.24))
                         .frame(width: 62, height: 32)
