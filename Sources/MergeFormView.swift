@@ -172,7 +172,7 @@ struct MergeFormView: View {
     private var alertLayer: some View {
         mainScroll
             .alert("这条记录改过，要保存吗？", isPresented: $showLeaveAsk) {
-                Button("保存", role: .default) { saveToPhone(); dismissSelf() }
+                Button("保存") { saveToPhone(); dismissSelf() }
                 Button("不保存", role: .destructive) { dismissSelf() }
                 Button("取消", role: .cancel) { }
             } message: {
