@@ -106,6 +106,21 @@ struct RecordsListView: View {
                 Text(rec.status == .uploaded ? "已上传" : "未上传")
                     .font(.system(size: 12))
                     .foregroundColor(rec.status == .uploaded ? Color(red: 0.11, green: 0.55, blue: 0.31) : .secondary)
+
+                Button { confirmDelete = rec } label: {
+                    Text("删除").font(.system(size: 13, weight: .medium))
+                        .foregroundColor(Color(red: 0.80, green: 0.22, blue: 0.24))
+                        .frame(width: 62, height: 32)
+                        .background(
+                            Capsule().fill(Color.white)
+                                .overlay(Capsule().stroke(Color(red: 0.90, green: 0.55, blue: 0.55), lineWidth: 1))
+                        )
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+            }
+        }
         .padding(.vertical, 4)
         .confirmationDialog("确定删除这条记录？", isPresented: Binding(
             get: { confirmDelete?.id == rec.id },
