@@ -10,6 +10,8 @@ private struct ViewerName: Identifiable {
 struct MergeFormView: View {
     /// 非 nil 表示在编辑一条已有记录（保存时覆盖它，而不是新增）
     let editing: LocalRecord?
+    @Environment(\.dismiss) private var dismissSelf
+    @State private var showLeaveAsk = false
 
     init(editing: LocalRecord? = nil) {
         self.editing = editing
@@ -81,10 +83,40 @@ struct MergeFormView: View {
     private let rateNames = ["仪容仪表", "出退勤作业", "调车作业", "平稳操纵", "机车操纵", "停车对标",
                              "确认信号及彻底瞭望", "呼唤应答及车机联控", "按图行车", "行车安全措施执行"]
 
+    /// 编辑模式下：当前表单是否和原记录不一样
+    private var isDirty: Bool {
+        guard let r = editing else { return false }
+        if work.kaicheStation != r.kaicheStation { return true }
+        if work.daodaStation != r.daodaStation { return true }
+        if WorkDraft.combine(work.kaicheType, work.kaicheCheci) != r.kaicheCheci { return true }
+        if WorkDraft.combine(work.daodaType, work.daodaCheci) != r.daodaCheci { return true }
+        if coach.model != r.model || coach.number != r.number { return true }
+        if coach.line != r.line || coach.crew != r.crew { return true }
+        if coach.liangshu != r.liangshu || coach.zongzhong != r.zongzhong { return true }
+        if coach.jichang != r.jichang { return true }
+        if coach.buzu != r.buzu || coach.jianyi != r.jianyi || coach.liangdian != r.liangdian { return true }
+        return false
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 statusStrip
+                if editing != nil {
+                    HStack {
+                        Button {
+                            if isDirty { showLeaveAsk = true } else { dismissSelf() }
+                        } label: {
+                            Label("关闭", systemImage: "xmark")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(.brand)
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 2)
+                    .padding(.top, 2)
+                }
                 basicCard
                 tripCard(title: "开车", key: "kaiche",
                          station: $work.kaicheStation, date: $work.kaicheDate,
@@ -104,6 +136,7 @@ struct MergeFormView: View {
         }
         .environment(\.locale, Locale(identifier: "zh_CN"))
         .background(Color(red: 0.96, green: 0.97, blue: 0.99))
+        .interactiveDismissDisabled(editing != nil && isDirty)
         .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
         .sheet(isPresented: $showSettings) {
             SettingsView().environmentObject(model)
@@ -116,6 +149,13 @@ struct MergeFormView: View {
             set: { viewerName = $0?.id }
         )) { ref in
             photoViewer(ref.id)
+        }
+        .alert("这条记录改过，要保存吗？", isPresented: $showLeaveAsk) {
+            Button("保存", role: .default) { saveToPhone(); dismissSelf() }
+            Button("不保存", role: .destructive) { dismissSelf() }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("不保存的话，这次修改无效，记录保持原样。")
         }
         .confirmationDialog(targetTitle(pendingTarget), isPresented: Binding(
             get: { askTarget != nil },
