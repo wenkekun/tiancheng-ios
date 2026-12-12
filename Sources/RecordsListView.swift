@@ -40,7 +40,7 @@ struct RecordsListView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(working ? "上传中…" : "全部上传") { uploadAll() }
-                        .disabled(working || !model.connected || store.records.filter { $0.status != .uploaded }.isEmpty)
+                        .disabled(working || !model.connected || store.records.isEmpty)
                 }
             }
             .safeAreaInset(edge: .bottom) {
