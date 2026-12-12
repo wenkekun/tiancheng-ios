@@ -446,8 +446,8 @@ struct TextAreaRow: View {
             Text(title)
                 .font(.system(size: 14))
                 .foregroundStyle(Color.textMain)
-            GrowingTextEditor(text: $text)
-                .frame(minHeight: minHeight)
+            ScrollTextEditor(text: $text)
+                .frame(height: max(minHeight, 74))
                 .padding(.horizontal, 4)
                 .padding(.vertical, 2)
                 .background(Color.pageBG)
@@ -727,12 +727,12 @@ struct LimitedTextField: UIViewRepresentable {
 }
 
 
-struct GrowingTextEditor: UIViewRepresentable {
+struct ScrollTextEditor: UIViewRepresentable {
     @Binding var text: String
 
     func makeUIView(context: Context) -> UITextView {
         let tv = UITextView()
-        tv.isScrollEnabled = false
+        tv.isScrollEnabled = true
         tv.backgroundColor = .clear
         tv.font = UIFont.systemFont(ofSize: 14)
         tv.textContainerInset = UIEdgeInsets(top: 6, left: 4, bottom: 6, right: 4)
@@ -748,7 +748,10 @@ struct GrowingTextEditor: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         private let parent: GrowingTextEditor
-        init(_ parent: GrowingTextEditor) { self.parent = parent }
-        func textViewDidChange(_ tv: UITextView) { parent.text = tv.text }
+        init(_ parent: ScrollTextEditor) { self.parent = parent }
+        func textViewDidChange(_ tv: UITextView) {
+            parent.text = tv.text
+            tv.scrollRangeToVisible(tv.selectedRange)
+        }
     }
 }
