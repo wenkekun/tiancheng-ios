@@ -446,16 +446,12 @@ struct TextAreaRow: View {
             Text(title)
                 .font(.system(size: 14))
                 .foregroundStyle(Color.textMain)
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $text)
-                    .font(.system(size: 14))
-                    .scrollContentBackground(.hidden)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .frame(minHeight: minHeight)
-            }
-            .background(Color.pageBG)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            GrowingTextEditor(text: $text)
+                .frame(minHeight: minHeight)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .background(Color.pageBG)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
         }
     }
 }
@@ -727,5 +723,32 @@ struct LimitedTextField: UIViewRepresentable {
         func textFieldDidEndEditing(_ textField: UITextField) {
             if parent.text != (textField.text ?? "") { parent.text = textField.text ?? "" }
         }
+    }
+}
+
+
+struct GrowingTextEditor: UIViewRepresentable {
+    @Binding var text: String
+
+    func makeUIView(context: Context) -> UITextView {
+        let tv = UITextView()
+        tv.isScrollEnabled = false
+        tv.backgroundColor = .clear
+        tv.font = UIFont.systemFont(ofSize: 14)
+        tv.textContainerInset = UIEdgeInsets(top: 6, left: 4, bottom: 6, right: 4)
+        tv.delegate = context.coordinator
+        return tv
+    }
+
+    func updateUIView(_ tv: UITextView, context: Context) {
+        if tv.text != text { tv.text = text }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        private let parent: GrowingTextEditor
+        init(_ parent: GrowingTextEditor) { self.parent = parent }
+        func textViewDidChange(_ tv: UITextView) { parent.text = tv.text }
     }
 }
