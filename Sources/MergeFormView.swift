@@ -86,16 +86,23 @@ struct MergeFormView: View {
     /// 编辑模式下：当前表单是否和原记录不一样
     private var isDirty: Bool {
         guard let r = editing else { return false }
-        if work.kaicheStation != r.kaicheStation { return true }
-        if work.daodaStation != r.daodaStation { return true }
-        if WorkDraft.combine(work.kaicheType, work.kaicheCheci) != r.kaicheCheci { return true }
-        if WorkDraft.combine(work.daodaType, work.daodaCheci) != r.daodaCheci { return true }
-        if coach.model != r.model || coach.number != r.number { return true }
-        if coach.line != r.line || coach.crew != r.crew { return true }
-        if coach.liangshu != r.liangshu || coach.zongzhong != r.zongzhong { return true }
-        if coach.jichang != r.jichang { return true }
-        if coach.buzu != r.buzu || coach.jianyi != r.jianyi || coach.liangdian != r.liangdian { return true }
-        return false
+        let pairs: [(String, String)] = [
+            (work.kaicheStation, r.kaicheStation),
+            (work.daodaStation, r.daodaStation),
+            (WorkDraft.combine(work.kaicheType, work.kaicheCheci), r.kaicheNo),
+            (WorkDraft.combine(work.daodaType, work.daodaCheci), r.daodaNo),
+            (coach.model, r.model),
+            (coach.number, r.number),
+            (coach.line, r.line),
+            (coach.crew, r.crew),
+            (coach.liangshu, r.liangshu),
+            (coach.zongzhong, r.zongzhong),
+            (coach.jichang, r.jichang),
+            (coach.buzu, r.buzu),
+            (coach.jianyi, r.jianyi),
+            (coach.liangdian, r.liangdian),
+        ]
+        return pairs.contains { $0.0 != $0.1 }
     }
 
     var body: some View {
