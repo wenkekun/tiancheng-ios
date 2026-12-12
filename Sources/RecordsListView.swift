@@ -99,9 +99,13 @@ struct RecordsListView: View {
                 }
                 .buttonStyle(.plain)
 
-                Button(rec.status == .uploaded ? "重新上传" : "上传到电脑") { upload(rec) }
+                Button(rec.status == .uploaded ? "重新上传" : "上传") { upload(rec) }
                     .font(.system(size: 13))
                     .disabled(working || !model.connected)
+
+                Text(rec.status == .uploaded ? "已上传" : "未上传")
+                    .font(.system(size: 12))
+                    .foregroundColor(rec.status == .uploaded ? Color(red: 0.11, green: 0.55, blue: 0.31) : .secondary)
         .padding(.vertical, 4)
         .confirmationDialog("确定删除这条记录？", isPresented: Binding(
             get: { confirmDelete?.id == rec.id },
