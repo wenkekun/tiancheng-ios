@@ -125,12 +125,8 @@ struct MergeFormView: View {
                     .padding(.top, 2)
                 }
                 basicCard
-                tripCard(title: "开车", key: "kaiche",
-                         station: $work.kaicheStation, date: $work.kaicheDate,
-                         clock: $work.kaicheClock, type: $work.kaicheType, no: $work.kaicheCheci)
-                tripCard(title: "到达", key: "daoda",
-                         station: $work.daodaStation, date: $work.daodaDate,
-                         clock: $work.daodaClock, type: $work.daodaType, no: $work.daodaCheci)
+                kaicheTrip
+                daodaTrip
                 carCard
                 textCard
                 rateCard
@@ -245,6 +241,17 @@ struct MergeFormView: View {
         return f.string(from: d)
     }
 
+    @ViewBuilder private var kaicheTrip: some View {
+        tripCard(title: "开车", key: "kaiche",
+                 station: $work.kaicheStation, date: $work.kaicheDate,
+                 clock: $work.kaicheClock, type: $work.kaicheType, no: $work.kaicheCheci)
+    }
+
+    @ViewBuilder private var daodaTrip: some View {
+        tripCard(title: "到达", key: "daoda",
+                 station: $work.daodaStation, date: $work.daodaDate,
+                 clock: $work.daodaClock, type: $work.daodaType, no: $work.daodaCheci)
+    }
     private func tripCard(title: String, key: String, station: Binding<String>,
                           date: Binding<Date>, clock: Binding<String>,
                           type: Binding<String>, no: Binding<String>) -> some View {
