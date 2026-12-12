@@ -114,7 +114,7 @@ struct MergeFormView: View {
                         Button {
                             if isDirty { showLeaveAsk = true } else { dismissSelf() }
                         } label: {
-                            Label("关闭", systemImage: "xmark")
+                            Image(systemName: "xmark")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundColor(.brand)
                         }
