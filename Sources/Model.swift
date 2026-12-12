@@ -509,10 +509,7 @@ final class AppModel: ObservableObject {
                     queue[i].state = "done"
                     QueueStore.shared.save(queue)
                 }
-                if let w = job.work {
-                    if let n = w.kaichePhoto { PhotoStore.remove(n) }
-                    if let n = w.daodaPhoto { PhotoStore.remove(n) }
-                }
+                // 照片保留在本机，方便「重新上传」；只删记录时才清理
                 jobMessage = "已上传：\(job.summary)"
             } catch {
                 errorText = "待上传的「\(job.summary)」失败：" + message(for: error)
