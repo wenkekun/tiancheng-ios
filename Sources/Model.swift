@@ -365,7 +365,7 @@ final class AppModel: ObservableObject {
                 if let msg = obj["message"] as? String { jobMessage = msg }
             }
         } catch {
-            errorText = readable(error)
+            errorText = message(for: error)
         }
     }
 
