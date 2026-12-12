@@ -472,11 +472,19 @@ struct MergeFormView: View {
             if target == "work" || target == "both" {
                 await uploadPhotosIfNeeded()
             }
-            if target == "work" || target == "both" {
+            if target == "both" {
+                // 两张表合成**一条** payload 上传，电脑端一次入库、字段齐全
+                var merged = work.payload
+                for (k, v) in coach.payload where k != "mode" {
+                    merged[k] = v
+                }
+                merged["mode"] = "both"
+                await model.fill(merged)
+                if mode != "fill" { await model.submit(mode: "both", action: mode) }
+            } else if target == "work" {
                 await model.fill(work.payload)
                 if mode != "fill" { await model.submit(mode: "work", action: mode) }
-            }
-            if target == "cc" || target == "both" {
+            } else if target == "cc" {
                 await model.fill(coach.payload)
                 if mode != "fill" { await model.submit(mode: "cc", action: mode) }
             }
