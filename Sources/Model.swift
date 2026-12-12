@@ -351,6 +351,24 @@ final class AppModel: ObservableObject {
 
     // MARK: 操作
 
+    /// 直接让电脑填（不落电脑本地库）：手机点「填入/两张都填」用这个。
+    func fillNow(_ payload: [String: Any]) async {
+        busy = true
+        errorText = nil
+        defer { busy = false }
+        do {
+            let data = try await postJSON("api/fill_direct", body: payload)
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                if let ok = obj["ok"] as? Bool, ok == false {
+                    throw APIError.http(200, (obj["error"] as? String) ?? "填入失败")
+                }
+                if let msg = obj["message"] as? String { jobMessage = msg }
+            }
+        } catch {
+            errorText = readable(error)
+        }
+    }
+
     func fill(_ payload: [String: Any]) async {
         busy = true
         errorText = nil

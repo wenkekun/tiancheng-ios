@@ -479,13 +479,13 @@ struct MergeFormView: View {
                     merged[k] = v
                 }
                 merged["mode"] = "both"
-                await model.fill(merged)
+                await model.fillNow(merged)
                 if mode != "fill" { await model.submit(mode: "both", action: mode) }
             } else if target == "work" {
-                await model.fill(work.payload)
+                await model.fillNow(work.payload)
                 if mode != "fill" { await model.submit(mode: "work", action: mode) }
             } else if target == "cc" {
-                await model.fill(coach.payload)
+                await model.fillNow(coach.payload)
                 if mode != "fill" { await model.submit(mode: "cc", action: mode) }
             }
         }
