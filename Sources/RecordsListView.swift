@@ -106,18 +106,21 @@ struct RecordsListView: View {
                     .font(.system(size: 12))
                     .foregroundColor(rec.status == .uploaded ? Color(red: 0.11, green: 0.55, blue: 0.31) : .secondary)
 
+                Spacer(minLength: 24)
+
                 Button { confirmDelete = rec } label: {
-                    Text("删除").font(.system(size: 13, weight: .medium))
-                        .foregroundColor(Color(red: 0.80, green: 0.22, blue: 0.24))
-                        .frame(width: 62, height: 32)
-                        .background(
-                            Capsule().fill(Color.white)
-                                .overlay(Capsule().stroke(Color(red: 0.90, green: 0.55, blue: 0.55), lineWidth: 1))
-                        )
+                    HStack(spacing: 3) {
+                        Image(systemName: "trash").font(.system(size: 11, weight: .semibold))
+                        Text("删除").font(.system(size: 13, weight: .semibold))
+                    }
+                    .foregroundColor(Color(red: 0.78, green: 0.19, blue: 0.22))
+                    .frame(width: 70, height: 32)
+                    .background(
+                        Capsule().fill(Color(red: 0.99, green: 0.93, blue: 0.93))
+                            .overlay(Capsule().stroke(Color(red: 0.88, green: 0.45, blue: 0.45), lineWidth: 1))
+                    )
                 }
                 .buttonStyle(.plain)
-
-                Spacer()
             }
         }        .padding(.vertical, 4)
         .confirmationDialog("确定删除这条记录？", isPresented: Binding(
