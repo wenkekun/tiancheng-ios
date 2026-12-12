@@ -40,7 +40,7 @@ struct RecordsListView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(working ? "上传中…" : "全部上传") { uploadAll() }
-                        .disabled(working || !model.connected || store.records.isEmpty)
+                        .disabled(working || store.records.isEmpty)
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -65,63 +65,42 @@ struct RecordsListView: View {
 
     private func row(_ rec: LocalRecord) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Text(rec.title)
                     .font(.system(size: 15, weight: .semibold))
                 Spacer()
-                Text(statusText(rec.status))
+                Text(rec.status == .uploaded ? "已上传" : "未上传")
                     .font(.system(size: 11))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(statusColor(rec.status))
-                    .cornerRadius(6)
+                    .foregroundColor(rec.status == .uploaded ? Color(red: 0.11, green: 0.55, blue: 0.31) : .secondary)
+                Button { editing = rec } label: {
+                    Text("编辑").font(.system(size: 12, weight: .medium)).foregroundColor(Color.brand)
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 2)
+                Button { upload(rec) } label: {
+                    Text(rec.status == .uploaded ? "重传" : "上传")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(Color.brand)
+                }
+                .buttonStyle(.plain)
+                .disabled(working)
+                Button { confirmDelete = rec } label: {
+                    Text("删除").font(.system(size: 12, weight: .medium))
+                        .foregroundColor(Color(red: 0.80, green: 0.22, blue: 0.24))
+                }
+                .buttonStyle(.plain)
+                .disabled(working)
             }
             Text(rec.subtitle)
                 .font(.system(size: 12))
                 .foregroundColor(.secondary)
 
-            // 照片缩略图：点开看大图
             HStack(spacing: 8) {
                 thumb(rec.kaichePhoto, label: "开车")
                 thumb(rec.daodaPhoto, label: "到达")
                 Spacer()
             }
-
-            HStack(spacing: 12) {
-                Button { editing = rec } label: {
-                    Text("编辑").font(.system(size: 13, weight: .medium))
-                        .foregroundColor(Color.brand)
-                        .frame(width: 62, height: 32)
-                        .background(
-                            Capsule().fill(Color.white)
-                                .overlay(Capsule().stroke(Color.brand.opacity(0.7), lineWidth: 1))
-                        )
-                }
-                .buttonStyle(.plain)
-
-                Button(rec.status == .uploaded ? "重新上传" : "上传") { upload(rec) }
-                    .font(.system(size: 13))
-                    .disabled(working || !model.connected)
-
-                Text(rec.status == .uploaded ? "已上传" : "未上传")
-                    .font(.system(size: 12))
-                    .foregroundColor(rec.status == .uploaded ? Color(red: 0.11, green: 0.55, blue: 0.31) : .secondary)
-
-                Button { confirmDelete = rec } label: {
-                    Text("删除").font(.system(size: 13, weight: .medium))
-                        .foregroundColor(Color(red: 0.80, green: 0.22, blue: 0.24))
-                        .frame(width: 62, height: 32)
-                        .background(
-                            Capsule().fill(Color.white)
-                                .overlay(Capsule().stroke(Color(red: 0.90, green: 0.55, blue: 0.55), lineWidth: 1))
-                        )
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
-            }
-        }
-        .padding(.vertical, 4)
+        }        .padding(.vertical, 4)
         .confirmationDialog("确定删除这条记录？", isPresented: Binding(
             get: { confirmDelete?.id == rec.id },
             set: { if !$0 { confirmDelete = nil } }
