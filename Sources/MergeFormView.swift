@@ -105,33 +105,51 @@ struct MergeFormView: View {
         return pairs.contains { $0.0 != $0.1 }
     }
 
+
+    @ViewBuilder private var headerChunk: some View {
+        statusStrip
+        if editing != nil { closeBar }
+        basicCard
+    }
+
+    @ViewBuilder private var closeBar: some View {
+        HStack {
+            Button {
+                if isDirty { showLeaveAsk = true } else { dismissSelf() }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.brand)
+            }
+            .buttonStyle(.plain)
+            Spacer()
+        }
+        .padding(.horizontal, 2)
+        .padding(.top, 2)
+    }
+
+    @ViewBuilder private var formsChunk: some View {
+        kaicheTrip
+        daodaTrip
+        carCard
+    }
+
+    @ViewBuilder private var textChunk: some View {
+        textCard
+        rateCard
+    }
+
+    @ViewBuilder private var barChunk: some View {
+        recordsBar
+        actionBar
+    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                statusStrip
-                if editing != nil {
-                    HStack {
-                        Button {
-                            if isDirty { showLeaveAsk = true } else { dismissSelf() }
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(.brand)
-                        }
-                        .buttonStyle(.plain)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 2)
-                    .padding(.top, 2)
-                }
-                basicCard
-                kaicheTrip
-                daodaTrip
-                carCard
-                textCard
-                rateCard
-                recordsBar
-                actionBar
+                headerChunk
+                formsChunk
+                textChunk
+                barChunk
             }
             .padding(.horizontal, 14)
             .padding(.top, 8)
