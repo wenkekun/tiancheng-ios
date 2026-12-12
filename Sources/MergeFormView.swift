@@ -468,6 +468,10 @@ struct MergeFormView: View {
     private func run(target: String, mode: String) {
         askTarget = nil
         Task {
+            // 照片只进「车上工作」：填之前先把两张照片传到电脑的照片文件夹
+            if target == "work" || target == "both" {
+                await uploadPhotosIfNeeded()
+            }
             if target == "work" || target == "both" {
                 await model.fill(work.payload)
                 if mode != "fill" { await model.submit(mode: "work", action: mode) }
@@ -476,6 +480,26 @@ struct MergeFormView: View {
                 await model.fill(coach.payload)
                 if mode != "fill" { await model.submit(mode: "cc", action: mode) }
             }
+        }
+    }
+
+    /// 把已选照片先发到电脑（失败不阻断填表）。
+    private func uploadPhotosIfNeeded() async {
+        let depTrain = WorkDraft.combine(work.kaicheType, work.kaicheCheci)
+        let arrTrain = WorkDraft.combine(work.daodaType, work.daodaCheci)
+        if let path = work.kaichePhoto,
+           let data = try? Data(contentsOf: URL(fileURLWithPath: path)), !data.isEmpty {
+            _ = try? await model.uploadPhoto(data, stage: "drive",
+                                             station: work.kaicheStation,
+                                             train: depTrain, dep: depTrain, arr: arrTrain,
+                                             when: WorkDraft.ymd(work.kaicheDate))
+        }
+        if let path = work.daodaPhoto,
+           let data = try? Data(contentsOf: URL(fileURLWithPath: path)), !data.isEmpty {
+            _ = try? await model.uploadPhoto(data, stage: "arrive",
+                                             station: work.daodaStation,
+                                             train: arrTrain, dep: depTrain, arr: arrTrain,
+                                             when: WorkDraft.ymd(work.daodaDate))
         }
     }
 
