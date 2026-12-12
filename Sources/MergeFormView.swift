@@ -144,6 +144,43 @@ struct MergeFormView: View {
         actionBar
     }
     var body: some View {
+        layeredBody
+    }
+
+    private var layeredBody: some View {
+        sheetLayer
+            .environment(\.locale, Locale(identifier: "zh_CN"))
+            .background(Color(red: 0.96, green: 0.97, blue: 0.99))
+    }
+
+    private var sheetLayer: some View {
+        coverLayer
+            .interactiveDismissDisabled(editing != nil && isDirty)
+            .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
+            .sheet(isPresented: $showSettings) { AnyView(SettingsView().environmentObject(model)) }
+            .sheet(isPresented: $showRecords) { AnyView(RecordsListView().environmentObject(model)) }
+    }
+
+    private var coverLayer: some View {
+        alertLayer
+            .fullScreenCover(item: Binding(
+                get: { viewerName.map { ViewerName(id: $0) } },
+                set: { viewerName = $0?.id }
+            )) { ref in AnyView(photoViewer(ref.id)) }
+    }
+
+    private var alertLayer: some View {
+        mainScroll
+            .alert("这条记录改过，要保存吗？", isPresented: $showLeaveAsk) {
+                Button("保存", role: .default) { saveToPhone(); dismissSelf() }
+                Button("不保存", role: .destructive) { dismissSelf() }
+                Button("取消", role: .cancel) { }
+            } message: {
+                Text("不保存的话，这次修改无效，记录保持原样。")
+            }
+    }
+
+    private var mainScroll: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 headerChunk
@@ -155,41 +192,16 @@ struct MergeFormView: View {
             .padding(.top, 8)
             .padding(.bottom, 28)
         }
-        .environment(\.locale, Locale(identifier: "zh_CN"))
-        .background(Color(red: 0.96, green: 0.97, blue: 0.99))
-        .interactiveDismissDisabled(editing != nil && isDirty)
-        .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
-        .sheet(isPresented: $showSettings) {
-            SettingsView().environmentObject(model)
-        }
-        .sheet(isPresented: $showRecords) {
-            RecordsListView().environmentObject(model)
-        }
-        .fullScreenCover(item: Binding(
-            get: { viewerName.map { ViewerName(id: $0) } },
-            set: { viewerName = $0?.id }
-        )) { ref in
-            photoViewer(ref.id)
-        }
-        .alert("这条记录改过，要保存吗？", isPresented: $showLeaveAsk) {
-            Button("保存", role: .default) { saveToPhone(); dismissSelf() }
-            Button("不保存", role: .destructive) { dismissSelf() }
-            Button("取消", role: .cancel) { }
-        } message: {
-            Text("不保存的话，这次修改无效，记录保持原样。")
-        }
         .confirmationDialog(targetTitle(pendingTarget), isPresented: Binding(
             get: { askTarget != nil },
             set: { if !$0 { askTarget = nil } }
         ), titleVisibility: .visible) {
-            Button("仅填入（不点暂存/提交）") { run(target: pendingTarget, mode: "fill") }
+            Button("仅填入") { run(target: pendingTarget, mode: "fill") }
             Button("填入并暂存") { run(target: pendingTarget, mode: "save") }
             Button("填入并提交") { run(target: pendingTarget, mode: "submit") }
             Button("取消", role: .cancel) { askTarget = nil }
         }
     }
-
-    // MARK: - 状态条
     private var statusStrip: some View {
         HStack(spacing: 8) {
             Circle()
