@@ -667,8 +667,12 @@ extension AppModel {
         defer { busy = false }
         do {
             try await pushLocalPhotos(rec)
-            if rec.mode != "cc" { try await fillOnce(Self.workPayload(rec)) }
-            if rec.mode != "work" { try await fillOnce(Self.ccPayload(rec)) }
+            var merged = Self.workPayload(rec)
+            if rec.mode != "work" {
+                for (k, v) in Self.ccPayload(rec) where k != "mode" { merged[k] = v }
+            }
+            merged["mode"] = rec.mode == "cc" ? "cc" : (rec.mode == "work" ? "work" : "both")
+            try await fillOnce(merged)
             if action == "submit" {
                 let m = rec.mode == "cc" ? "cc" : "work"
                 _ = try await postJSON("api/submit", body: ["mode": m, "action": "submit"])
