@@ -741,32 +741,23 @@ struct MergeFormView: View {
         .buttonStyle(.plain)
     }
 
-    private func menu(_ value: Binding<String>, _ options: [String]) -> some View {        Menu {
+    private func menu(_ value: Binding<String>, _ options: [String]) -> some View {
+        Picker("", selection: value) {
             ForEach(options.filter { !$0.isEmpty }, id: \.self) { opt in
-                Button(opt) { value.wrappedValue = opt }
+                Text(opt).tag(opt)
             }
-        } label: {
-            HStack(spacing: 2) {
-                Text(value.wrappedValue.isEmpty ? "请选择" : value.wrappedValue)
-                    .font(.system(size: 13))
-                    .foregroundColor(value.wrappedValue.isEmpty ? .secondary : .primary)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9))
-                    .foregroundColor(.secondary)
-            }
-            .padding(.horizontal, 6)
-            .frame(height: 34)
-            .background(Color(red: 0.97, green: 0.98, blue: 1.0))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.gray.opacity(0.28), lineWidth: 1)
-            )
-            .cornerRadius(8)
         }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 34)
+        .background(Color(red: 0.97, green: 0.98, blue: 1.0))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.gray.opacity(0.28), lineWidth: 1)
+        )
+        .cornerRadius(8)
     }
-
     private func clearAll() {
         work = WorkDraft()
         coach = CoachDraft()
