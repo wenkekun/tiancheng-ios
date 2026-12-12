@@ -69,24 +69,13 @@ struct RecordsListView: View {
                 Text(rec.title)
                     .font(.system(size: 15, weight: .semibold))
                 Spacer()
-                Text(rec.status == .uploaded ? "已上传" : "未上传")
-                    .font(.system(size: 11))
-                    .foregroundColor(rec.status == .uploaded ? Color(red: 0.11, green: 0.55, blue: 0.31) : .secondary)
-                Button { editing = rec } label: {
-                    Text("编辑").font(.system(size: 12, weight: .medium)).foregroundColor(Color.brand)
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, 2)
                 Button { upload(rec) } label: {
                     Text(rec.status == .uploaded ? "重传" : "上传")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(Color.brand)
-                }
-                .buttonStyle(.plain)
-                .disabled(working)
-                Button { confirmDelete = rec } label: {
-                    Text("删除").font(.system(size: 12, weight: .medium))
-                        .foregroundColor(Color(red: 0.80, green: 0.22, blue: 0.24))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Color.brand.opacity(0.08)))
                 }
                 .buttonStyle(.plain)
                 .disabled(working)
@@ -98,6 +87,36 @@ struct RecordsListView: View {
             HStack(spacing: 8) {
                 thumb(rec.kaichePhoto, label: "开车")
                 thumb(rec.daodaPhoto, label: "到达")
+                Spacer()
+            }
+
+            HStack(spacing: 12) {
+                Button { editing = rec } label: {
+                    Text("编辑").font(.system(size: 13, weight: .medium))
+                        .foregroundColor(Color.brand)
+                        .frame(width: 62, height: 32)
+                        .background(
+                            Capsule().fill(Color.white)
+                                .overlay(Capsule().stroke(Color.brand.opacity(0.7), lineWidth: 1))
+                        )
+                }
+                .buttonStyle(.plain)
+
+                Text(rec.status == .uploaded ? "已上传" : "未上传")
+                    .font(.system(size: 12))
+                    .foregroundColor(rec.status == .uploaded ? Color(red: 0.11, green: 0.55, blue: 0.31) : .secondary)
+
+                Button { confirmDelete = rec } label: {
+                    Text("删除").font(.system(size: 13, weight: .medium))
+                        .foregroundColor(Color(red: 0.80, green: 0.22, blue: 0.24))
+                        .frame(width: 62, height: 32)
+                        .background(
+                            Capsule().fill(Color.white)
+                                .overlay(Capsule().stroke(Color(red: 0.90, green: 0.55, blue: 0.55), lineWidth: 1))
+                        )
+                }
+                .buttonStyle(.plain)
+
                 Spacer()
             }
         }        .padding(.vertical, 4)
