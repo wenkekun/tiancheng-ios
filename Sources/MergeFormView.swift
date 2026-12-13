@@ -100,6 +100,8 @@ struct MergeFormView: View {
     @State private var pendingEdit: LocalRecord? = nil
     @State private var showReplaceAsk = false
     @State private var draftBanner = false
+    @State private var didRestore = false          // 恢复只做一次，避免切 tab 回来又覆盖
+    @State private var draftSavedAt: Date? = nil   // 可见提示：草稿写到哪儿了
     @State private var draftTask: Task<Void, Never>? = nil
     @State private var datePickerKey: String? = nil
     @State private var viewerName: String? = nil
@@ -158,6 +160,11 @@ struct MergeFormView: View {
                 .padding(.vertical, 7)
                 .background(Color(red: 0.92, green: 0.95, blue: 1.0))
                 .cornerRadius(9)
+            }
+            if let t = draftSavedAt {
+                Text("草稿已自动保存 \(Self.hhmmss(t))")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.textHint)
             }
         }
         .padding(.horizontal, 14)
@@ -752,12 +759,18 @@ struct MergeFormView: View {
     private var hasContent: Bool {
         if !work.kaicheStation.isEmpty || !work.daodaStation.isEmpty { return true }
         if !work.kaicheCheci.isEmpty || !work.daodaCheci.isEmpty { return true }
-        if !coach.model.isEmpty || !coach.number.isEmpty || !coach.line.isEmpty { return true }
-        if !coach.crew.isEmpty || !coach.zhidao.isEmpty { return true }
+        if !coach.number.isEmpty || !coach.line.isEmpty { return true }
+        if !coach.crew.isEmpty { return true }
         if !coach.liangshu.isEmpty || !coach.zongzhong.isEmpty || !coach.jichang.isEmpty { return true }
         if !coach.buzu.isEmpty || !coach.jianyi.isEmpty || !coach.liangdian.isEmpty { return true }
         if !photoFile.isEmpty { return true }
         return coach.scores.values.contains { $0 != 10 }
+    }
+
+    private static func hhmmss(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        return f.string(from: d)
     }
 
     /// 表单指纹：任何一个字段变了就变，用来触发草稿自动保存
@@ -790,13 +803,17 @@ struct MergeFormView: View {
         guard editing == nil else { return }
         guard hasContent, formSignature != cleanSignature else {
             RecordStore.shared.clearDraft()
+            draftSavedAt = nil
             return
         }
         RecordStore.shared.saveDraft(formRecord())
+        draftSavedAt = Date()
     }
 
     private func restoreDraftIfAny() {
-        guard editing == nil, !hasContent else { return }
+        guard !didRestore else { return }
+        didRestore = true
+        guard editing == nil else { return }
         guard let d = RecordStore.shared.loadDraft() else { return }
         let (w, c, files, notes) = Self.drafts(from: d)
         work = w
@@ -804,6 +821,7 @@ struct MergeFormView: View {
         photoFile = files
         photoNote = notes
         draftBanner = true
+        cleanSignature = ""
     }
 
     /// 把当前表单拼成一条 LocalRecord（保存与草稿共用同一套映射）
