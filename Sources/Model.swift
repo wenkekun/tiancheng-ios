@@ -167,6 +167,7 @@ struct Presets: Codable, Equatable {
     var liangdian: [String] = []
     var lines: [String] = []
     var zhidao: [String] = []
+    var types: [String]? = nil
 }
 
 final class AppModel: ObservableObject {
@@ -182,6 +183,7 @@ final class AppModel: ObservableObject {
     @Published var syncing = false
     @Published var presets = AppModel.cachedPresets()
     @Published var presetsUpdated = false
+    @Published var presetsMessage = ""
     @Published var autoSubmit: Bool = UserDefaults.standard.bool(forKey: "app.autoSubmit") {
         didSet { UserDefaults.standard.set(autoSubmit, forKey: "app.autoSubmit") }
     }
@@ -252,6 +254,23 @@ final class AppModel: ObservableObject {
             UserDefaults.standard.set(data, forKey: "app.presets")
         } catch {
             // 离线时用上次缓存的
+        }
+    }
+
+    /// 设置页「从电脑同步预设」：同步后把条数写进 presetsMessage，界面直接显示结果。
+    func syncPresets() async {
+        presetsMessage = "正在同步…"
+        do {
+            let data = try await getJSON("api/presets")
+            let p = try JSONDecoder().decode(Presets.self, from: data)
+            presets = p
+            presetsUpdated = true
+            UserDefaults.standard.set(data, forKey: "app.presets")
+            let types = (p.types ?? []).filter { !$0.isEmpty }
+            presetsMessage = "已同步：存在不足 \(p.buzu.count) 条 · 改进建议 \(p.jianyi.count) 条 · 值乘亮点 \(p.liangdian.count) 条 · 线别 \(p.lines.count) 条"
+                + (types.isEmpty ? "" : " · 车次种类 \(types.count) 个")
+        } catch {
+            presetsMessage = "同步失败：" + message(for: error)
         }
     }
 

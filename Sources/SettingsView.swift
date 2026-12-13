@@ -76,6 +76,28 @@ struct SettingsView: View {
                         }
                     }
 
+                    Card(title: "预设（从电脑同步）") {
+                        Text("文字三条、线别、车次种类都来自电脑上的「预设…」；在电脑改完，点下面同步，手机立刻用新的。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.textSub)
+                            .fixedSize(horizontal: false, vertical: true)
+                        BigButton(title: "从电脑同步预设",
+                                  systemImage: "arrow.down.circle.fill",
+                                  enabled: model.connected && !model.busy) {
+                            Task { await model.syncPresets() }
+                        }
+                        if !model.presetsMessage.isEmpty {
+                            Text(model.presetsMessage)
+                                .font(.system(size: 11))
+                                .foregroundStyle(model.presetsMessage.hasPrefix("同步失败") ? Color.danger : Color.textSub)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Text("当前：存在不足 \(model.presets.buzu.count) 条 · 改进建议 \(model.presets.jianyi.count) 条 · 值乘亮点 \(model.presets.liangdian.count) 条 · 线别 \(model.presets.lines.count) 条")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.textSub)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
                     Card(title: "说明") {
                         Text("两页都只「填好」不自动提交：填到电脑后请核对页面，确认无误再自己点提交。记录存在手机里，杀后台也不会丢。")
                             .font(.system(size: 12))

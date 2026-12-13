@@ -747,7 +747,7 @@ struct ScrollTextEditor: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     final class Coordinator: NSObject, UITextViewDelegate {
-        private let parent: GrowingTextEditor
+        private let parent: ScrollTextEditor
         init(_ parent: ScrollTextEditor) { self.parent = parent }
         func textViewDidChange(_ tv: UITextView) {
             parent.text = tv.text
