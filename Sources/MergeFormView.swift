@@ -75,7 +75,6 @@ struct MergeFormView: View {
     @State private var datePickerKey: String? = nil
     @State private var viewerName: String? = nil
     @ObservedObject private var store = RecordStore.shared
-    @State private var showSettings = false
     @Namespace private var segNS
 
     private let brands = ["FXD3J", "FXD1J", "KZ25TA"]
@@ -106,26 +105,15 @@ struct MergeFormView: View {
     }
 
 
-    @ViewBuilder private var headerChunk: some View {
-        statusStrip
-        if editing != nil { closeBar }
-        basicCard
-    }
-
-    @ViewBuilder private var closeBar: some View {
-        HStack {
-            Button {
-                if isDirty { showLeaveAsk = true } else { dismissSelf() }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.brand)
-            }
-            .buttonStyle(.plain)
-            Spacer()
+    /// 固定在导航栏下方、不随内容滚动：连接状态条
+    @ViewBuilder private var pinnedTop: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            statusStrip
         }
-        .padding(.horizontal, 2)
-        .padding(.top, 2)
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+        .background(Color(red: 0.96, green: 0.97, blue: 0.99))
     }
 
     @ViewBuilder private var formsChunk: some View {
@@ -157,7 +145,6 @@ struct MergeFormView: View {
         coverLayer
             .interactiveDismissDisabled(editing != nil && isDirty)
             .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
-            .sheet(isPresented: $showSettings) { AnyView(SettingsView().environmentObject(model)) }
             .sheet(isPresented: $showRecords) { AnyView(RecordsListView().environmentObject(model)) }
     }
 
@@ -181,26 +168,47 @@ struct MergeFormView: View {
     }
 
     private var mainScroll: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                headerChunk
-                formsChunk
-                textChunk
-                barChunk
+        NavigationView {
+            VStack(spacing: 0) {
+                pinnedTop
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        basicCard
+                        formsChunk
+                        textChunk
+                        barChunk
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 4)
+                    .padding(.bottom, 28)
+                }
+                .confirmationDialog(targetTitle(pendingTarget), isPresented: Binding(
+                    get: { askTarget != nil },
+                    set: { if !$0 { askTarget = nil } }
+                ), titleVisibility: .visible) {
+                    Button("仅填入") { run(target: pendingTarget, mode: "fill") }
+                    Button("填入并暂存") { run(target: pendingTarget, mode: "save") }
+                    Button("填入并提交") { run(target: pendingTarget, mode: "submit") }
+                    Button("取消", role: .cancel) { askTarget = nil }
+                }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
-            .padding(.bottom, 28)
+            .navigationTitle("添乘填报")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    if editing != nil {
+                        Button {
+                            if isDirty { showLeaveAsk = true } else { dismissSelf() }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(.brand)
+                        }
+                    }
+                }
+            }
         }
-        .confirmationDialog(targetTitle(pendingTarget), isPresented: Binding(
-            get: { askTarget != nil },
-            set: { if !$0 { askTarget = nil } }
-        ), titleVisibility: .visible) {
-            Button("仅填入") { run(target: pendingTarget, mode: "fill") }
-            Button("填入并暂存") { run(target: pendingTarget, mode: "save") }
-            Button("填入并提交") { run(target: pendingTarget, mode: "submit") }
-            Button("取消", role: .cancel) { askTarget = nil }
-        }
+        .navigationViewStyle(.stack)
     }
     private var statusStrip: some View {
         HStack(spacing: 8) {
@@ -218,13 +226,6 @@ struct MergeFormView: View {
             Button("清空") { clearAll() }
                 .font(.system(size: 13))
                 .foregroundColor(.brand)
-            Button {
-                showSettings = true
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 15))
-                    .foregroundColor(.secondary)
-            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)

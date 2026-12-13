@@ -6,7 +6,7 @@ struct TianchengApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MergeFormView()
+            RootTabView()
                 .environmentObject(model)
                 .preferredColorScheme(.light)
         }
