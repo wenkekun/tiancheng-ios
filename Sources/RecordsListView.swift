@@ -9,6 +9,13 @@ struct RecordsListView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
+    /// 外部接管「编辑」：把记录直接填回首页表单，而不是再弹一层
+    var onEdit: ((LocalRecord) -> Void)? = nil
+
+    init(onEdit: ((LocalRecord) -> Void)? = nil) {
+        self.onEdit = onEdit
+    }
+
     @ObservedObject private var store = RecordStore.shared
     @State private var working = false
     @State private var tip = ""
@@ -91,7 +98,13 @@ struct RecordsListView: View {
             }
 
             HStack(spacing: 12) {
-                Button { editing = rec } label: {
+                Button {
+                if let handler = onEdit {
+                    handler(rec)
+                } else {
+                    editing = rec
+                }
+            } label: {
                     Text("编辑").font(.system(size: 13, weight: .medium))
                         .foregroundColor(Color.brand)
                         .frame(width: 62, height: 32)

@@ -9,14 +9,23 @@ private struct ViewerName: Identifiable {
 
 struct MergeFormView: View {
     /// 非 nil 表示在编辑一条已有记录（保存时覆盖它，而不是新增）
-    let editing: LocalRecord?
+    @State private var editing: LocalRecord? = nil
     @Environment(\.dismiss) private var dismissSelf
     @State private var showLeaveAsk = false
 
     init(editing: LocalRecord? = nil) {
-        self.editing = editing
+        _editing = State(initialValue: editing)
         guard let r = editing else { return }
+        let (w, c, files, notes) = Self.drafts(from: r)
+        _work = State(initialValue: w)
+        _coach = State(initialValue: c)
+        _photoFile = State(initialValue: files)
+        _photoNote = State(initialValue: notes)
+    }
 
+    /// 把一条记录拆成表单四块草稿（初始化与「记录里点编辑」共用一份逻辑）
+    private static func drafts(from r: LocalRecord)
+    -> (WorkDraft, CoachDraft, [String: String], [String: String]) {
         var w = WorkDraft()
         w.kaicheStation = r.kaicheStation
         w.kaicheDate = Self.parseDate(r.kaicheDate)
@@ -45,15 +54,30 @@ struct MergeFormView: View {
         c.liangdian = r.liangdian
         c.scores = r.scores
 
-        _work = State(initialValue: w)
-        _coach = State(initialValue: c)
-
         var files: [String: String] = [:]
         var notes: [String: String] = [:]
         if let n = r.kaichePhoto { files["kaiche"] = n; notes["kaiche"] = "已存手机" }
         if let n = r.daodaPhoto { files["daoda"] = n; notes["daoda"] = "已存手机" }
-        _photoFile = State(initialValue: files)
-        _photoNote = State(initialValue: notes)
+        return (w, c, files, notes)
+    }
+
+    /// 把一条记录直接填进当前表单（不弹新页）
+    private func fill(with r: LocalRecord?) {
+        editing = r
+        askTarget = nil
+        photoItem = [:]
+        guard let r else {
+            work = WorkDraft()
+            coach = CoachDraft()
+            photoFile = [:]
+            photoNote = [:]
+            return
+        }
+        let (w, c, files, notes) = Self.drafts(from: r)
+        work = w
+        coach = c
+        photoFile = files
+        photoNote = notes
     }
 
     private static func parseDate(_ s: String) -> Date {
@@ -72,6 +96,8 @@ struct MergeFormView: View {
     @State private var photoNote: [String: String] = [:]
     @State private var photoFile: [String: String] = [:]
     @State private var showRecords = false
+    @State private var pendingEdit: LocalRecord? = nil
+    @State private var showReplaceAsk = false
     @State private var datePickerKey: String? = nil
     @State private var viewerName: String? = nil
     @ObservedObject private var store = RecordStore.shared
@@ -127,9 +153,21 @@ struct MergeFormView: View {
         rateCard
     }
 
-    @ViewBuilder private var barChunk: some View {
-        recordsBar
-        actionBar
+    /// 固定在页面最下方、不随内容滚动：本机记录入口 + 四个动作按钮
+    @ViewBuilder private var pinnedBottom: some View {
+        VStack(spacing: 8) {
+            recordsBar
+            actionBar
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+        .background(Color(red: 0.96, green: 0.97, blue: 0.99))
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Color.black.opacity(0.07))
+                .frame(height: 0.5)
+        }
     }
     var body: some View {
         layeredBody
@@ -145,7 +183,21 @@ struct MergeFormView: View {
         coverLayer
             .interactiveDismissDisabled(editing != nil && isDirty)
             .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
-            .sheet(isPresented: $showRecords) { AnyView(RecordsListView().environmentObject(model)) }
+            .sheet(isPresented: $showRecords) {
+                AnyView(
+                    RecordsListView(onEdit: { rec in
+                        showRecords = false
+                        // 表单里还有没保存的内容，先问一句，别把人刚填的东西冲掉
+                        if isDirty && editing?.id != rec.id {
+                            pendingEdit = rec
+                            showReplaceAsk = true
+                        } else {
+                            fill(with: rec)
+                        }
+                    })
+                    .environmentObject(model)
+                )
+            }
     }
 
     private var coverLayer: some View {
@@ -176,11 +228,10 @@ struct MergeFormView: View {
                         basicCard
                         formsChunk
                         textChunk
-                        barChunk
                     }
                     .padding(.horizontal, 14)
                     .padding(.top, 4)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 14)
                 }
                 .confirmationDialog(targetTitle(pendingTarget), isPresented: Binding(
                     get: { askTarget != nil },
@@ -191,9 +242,20 @@ struct MergeFormView: View {
                     Button("填入并提交") { run(target: pendingTarget, mode: "submit") }
                     Button("取消", role: .cancel) { askTarget = nil }
                 }
+
+                pinnedBottom
             }
             .navigationTitle("添乘填报")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("表单里还有没保存的内容", isPresented: $showReplaceAsk) {
+                Button("替换成这条") {
+                    fill(with: pendingEdit)
+                    pendingEdit = nil
+                }
+                Button("取消", role: .cancel) { pendingEdit = nil }
+            } message: {
+                Text("点「替换成这条」会用记录覆盖当前表单；点「取消」保留现在填的内容。")
+            }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     if editing != nil {
