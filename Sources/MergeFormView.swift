@@ -98,6 +98,8 @@ struct MergeFormView: View {
     @State private var showRecords = false
     @State private var pendingEdit: LocalRecord? = nil
     @State private var showReplaceAsk = false
+    @State private var draftBanner = false
+    @State private var draftTask: Task<Void, Never>? = nil
     @State private var datePickerKey: String? = nil
     @State private var viewerName: String? = nil
     @ObservedObject private var store = RecordStore.shared
@@ -135,6 +137,27 @@ struct MergeFormView: View {
     @ViewBuilder private var pinnedTop: some View {
         VStack(alignment: .leading, spacing: 8) {
             statusStrip
+            if draftBanner {
+                HStack(spacing: 6) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 12))
+                    Text("已恢复上次填到一半的内容")
+                        .font(.system(size: 12))
+                    Spacer()
+                    Button("丢弃") {
+                        RecordStore.shared.clearDraft()
+                        fill(with: nil)
+                        draftBanner = false
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(Color(red: 0.78, green: 0.19, blue: 0.22))
+                }
+                .foregroundColor(.brand)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color(red: 0.92, green: 0.95, blue: 1.0))
+                .cornerRadius(9)
+            }
         }
         .padding(.horizontal, 14)
         .padding(.top, 8)
@@ -171,6 +194,8 @@ struct MergeFormView: View {
     }
     var body: some View {
         layeredBody
+            .onAppear { restoreDraftIfAny() }
+            .onChange(of: formSignature) { _ in scheduleDraftSave() }
     }
 
     private var layeredBody: some View {
@@ -586,13 +611,18 @@ struct MergeFormView: View {
 
     // MARK: - 底部按钮
     private var actionBar: some View {
-        HStack(spacing: 8) {
-            fillButton("存到手机", target: "save", primary: false)
-            fillButton("只填车上", target: "work", primary: false)
-            fillButton("只填电子", target: "cc", primary: false)
-            fillButton("两张都填", target: "both", primary: true)
+        Button { saveToPhone() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 14))
+                Text("保存").font(.system(size: 15, weight: .semibold))
+            }
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 46)
+            .background(Color.brand)
+            .cornerRadius(10)
         }
-        .padding(.top, 4)
+        .disabled(model.busy)
     }
 
     private func fillButton(_ title: String, target: String, primary: Bool) -> some View {
@@ -709,7 +739,53 @@ struct MergeFormView: View {
         }
     }
 
-    private func saveToPhone() {
+    // MARK: - 草稿：填到一半被系统杀掉 / 来电切走，回来接着填
+    /// 表单指纹：任何一个字段变了就变，用来触发草稿自动保存
+    private var formSignature: String {
+        [
+            work.kaicheStation, work.kaicheClock, work.kaicheType, work.kaicheCheci,
+            WorkDraft.ymd(work.kaicheDate),
+            work.daodaStation, work.daodaClock, work.daodaType, work.daodaCheci,
+            WorkDraft.ymd(work.daodaDate),
+            coach.model, coach.number, coach.checiType, coach.checiNo,
+            coach.line, coach.crew, coach.zhidao,
+            coach.liangshu, coach.zongzhong, coach.jichang,
+            coach.buzu, coach.jianyi, coach.liangdian,
+            photoFile["kaiche"] ?? "", photoFile["daoda"] ?? "",
+            String(describing: coach.scores)
+        ].joined(separator: "\u{1}")
+    }
+
+    private func scheduleDraftSave() {
+        draftTask?.cancel()
+        draftTask = Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if Task.isCancelled { return }
+            await MainActor.run { writeDraft() }
+        }
+    }
+
+    private func writeDraft() {
+        guard isDirty else {
+            if editing == nil { RecordStore.shared.clearDraft() }
+            return
+        }
+        RecordStore.shared.saveDraft(formRecord())
+    }
+
+    private func restoreDraftIfAny() {
+        guard editing == nil, !isDirty else { return }
+        guard let d = RecordStore.shared.loadDraft() else { return }
+        let (w, c, files, notes) = Self.drafts(from: d)
+        work = w
+        coach = c
+        photoFile = files
+        photoNote = notes
+        draftBanner = true
+    }
+
+    /// 把当前表单拼成一条 LocalRecord（保存与草稿共用同一套映射）
+    private func formRecord() -> LocalRecord {
         var r = editing ?? LocalRecord()
         if editing == nil {
             r.mode = "both"
@@ -739,6 +815,11 @@ struct MergeFormView: View {
         r.jianyi = coach.jianyi
         r.liangdian = coach.liangdian
         r.scores = coach.scores
+        return r
+    }
+
+    private func saveToPhone() {
+        var r = formRecord()
         if let name = photoFile["kaiche"], name != r.kaichePhoto,
            let d = RecordStore.shared.photoData(name) {
             r.kaichePhoto = RecordStore.shared.savePhoto(d, recordID: r.id, kind: "kaiche")
@@ -748,8 +829,10 @@ struct MergeFormView: View {
             r.daodaPhoto = RecordStore.shared.savePhoto(d, recordID: r.id, kind: "daoda")
         }
         RecordStore.shared.upsert(r)
+        RecordStore.shared.clearDraft()
+        draftBanner = false
         model.jobMessage = editing == nil
-            ? "已存到手机（共 \(RecordStore.shared.records.count) 条）"
+            ? "已存到手机（共 \(RecordStore.shared.records.count) 条），到「本机记录」里选提交"
             : "已保存修改"
         model.errorText = nil
         if editing == nil {
@@ -853,6 +936,9 @@ struct MergeFormView: View {
         coach = CoachDraft()
         photoItem = [:]
         photoNote = [:]
+        photoFile = [:]
+        draftBanner = false
+        RecordStore.shared.clearDraft()
     }
 
     private func dismissKeyboard() {

@@ -70,6 +70,7 @@ final class RecordStore: ObservableObject {
     private var root: URL { fm.urls(for: .documentDirectory, in: .userDomainMask)[0] }
     private var storeURL: URL { root.appendingPathComponent("records.json") }
     private var photoDir: URL { root.appendingPathComponent("photos", isDirectory: true) }
+    private var draftURL: URL { root.appendingPathComponent("draft.json") }
 
     private init() {
         try? fm.createDirectory(at: photoDir, withIntermediateDirectories: true)
@@ -105,6 +106,25 @@ final class RecordStore: ObservableObject {
     }
 
     // MARK: - 记录
+    // MARK: - 草稿（填一半被系统杀掉也不丢）
+    func saveDraft(_ r: LocalRecord) {
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .iso8601
+        enc.outputFormatting = [.prettyPrinted]
+        if let d = try? enc.encode(r) { try? d.write(to: draftURL, options: .atomic) }
+    }
+
+    func loadDraft() -> LocalRecord? {
+        guard let d = try? Data(contentsOf: draftURL) else { return nil }
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .iso8601
+        return try? dec.decode(LocalRecord.self, from: d)
+    }
+
+    func clearDraft() {
+        try? fm.removeItem(at: draftURL)
+    }
+
     func upsert(_ record: LocalRecord) {
         if let i = records.firstIndex(where: { $0.id == record.id }) {
             records[i] = record

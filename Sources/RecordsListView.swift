@@ -22,6 +22,7 @@ struct RecordsListView: View {
     @State private var editing: LocalRecord? = nil
     @State private var confirmDelete: LocalRecord? = nil
     @State private var preview: PhotoRef? = nil
+    @State private var submitPick: LocalRecord? = nil
 
     var body: some View {
         NavigationView {
@@ -64,6 +65,18 @@ struct RecordsListView: View {
                 MergeFormView(editing: rec)
                     .environmentObject(model)
             }
+            .confirmationDialog(submitPick.map { "提交「\($0.title)」到电脑" } ?? "提交到电脑",
+                                isPresented: Binding(
+                                    get: { submitPick != nil },
+                                    set: { if !$0 { submitPick = nil } }
+                                ), titleVisibility: .visible) {
+                Button("只填车上工作") { pick("work") }
+                Button("只填电子添乘") { pick("cc") }
+                Button("两张都填（先车上，再电子）") { pick("both") }
+                Button("取消", role: .cancel) { submitPick = nil }
+            } message: {
+                Text("提交会驱动电脑上的程序去填对应页面，电脑要开着、连着同一个 Wi-Fi。")
+            }
             .fullScreenCover(item: $preview) { ref in
                 photoViewer(ref.id)
             }
@@ -76,8 +89,8 @@ struct RecordsListView: View {
                 Text(rec.title)
                     .font(.system(size: 15, weight: .semibold))
                 Spacer()
-                Button { upload(rec) } label: {
-                    Text(rec.status == .uploaded ? "重传" : "上传")
+                Button { submitPick = rec } label: {
+                    Text(rec.status == .uploaded ? "重传" : "提交")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(Color.brand)
                         .padding(.horizontal, 10)
@@ -206,15 +219,21 @@ struct RecordsListView: View {
         }
     }
 
-    private func upload(_ rec: LocalRecord) {
+    private func pick(_ target: String) {
+        guard let rec = submitPick else { return }
+        submitPick = nil
+        upload(rec, mode: target)
+    }
+
+    private func upload(_ rec: LocalRecord, mode: String = "both") {
         guard !working else { return }
         working = true
-        tip = "正在上传 \(rec.title)…"
+        tip = "正在提交 \(rec.title)…"
         Task {
-            let ok = await model.uploadLocal(rec, action: "save")
+            let ok = await model.uploadLocal(rec, action: "save", mode: mode)
             await MainActor.run {
                 working = false
-                tip = ok ? "\(rec.title) 已填入电脑" : (model.errorText ?? "上传失败")
+                tip = ok ? "\(rec.title) 已填入电脑" : (model.errorText ?? "提交失败")
             }
         }
     }

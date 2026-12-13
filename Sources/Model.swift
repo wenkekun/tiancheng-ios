@@ -675,7 +675,8 @@ extension AppModel {
     }
 
     /// 上传一条本地记录：先补传照片，再填表（both 时两张表都填），成功后标记已上传
-    func uploadLocal(_ rec: LocalRecord, action: String = "save") async -> Bool {
+    func uploadLocal(_ rec: LocalRecord, action: String = "save",
+                     mode: String? = nil) async -> Bool {
         guard connected else { errorText = "未连接电脑"; return false }
         guard !busy else { return false }
         busy = true
@@ -683,14 +684,15 @@ extension AppModel {
         defer { busy = false }
         do {
             try await pushLocalPhotos(rec)
+            let target = mode ?? rec.mode
             var merged = Self.workPayload(rec)
-            if rec.mode != "work" {
+            if target != "work" {
                 for (k, v) in Self.ccPayload(rec) where k != "mode" { merged[k] = v }
             }
-            merged["mode"] = rec.mode == "cc" ? "cc" : (rec.mode == "work" ? "work" : "both")
+            merged["mode"] = target == "cc" ? "cc" : (target == "work" ? "work" : "both")
             try await fillOnce(merged)
             if action == "submit" {
-                let m = rec.mode == "cc" ? "cc" : "work"
+                let m = target == "cc" ? "cc" : "work"
                 _ = try await postJSON("api/submit", body: ["mode": m, "action": "submit"])
             }
             RecordStore.shared.setStatus(rec, .uploaded)
