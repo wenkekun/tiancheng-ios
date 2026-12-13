@@ -28,5 +28,12 @@ struct RootTabView: View {
                 .tag(2)
         }
         .tint(Color.brand)
+        .onAppear {
+            CoverageNotify.requestAuth()
+            CoverageNotify.reschedule(records: store.records)
+        }
+        .onChange(of: store.records.count) { _ in
+            CoverageNotify.reschedule(records: store.records)
+        }
     }
 }
