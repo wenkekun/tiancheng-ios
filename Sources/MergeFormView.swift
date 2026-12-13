@@ -12,6 +12,7 @@ struct MergeFormView: View {
     @State private var editing: LocalRecord? = nil
     @Environment(\.dismiss) private var dismissSelf
     @State private var showLeaveAsk = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init(editing: LocalRecord? = nil) {
         _editing = State(initialValue: editing)
@@ -196,6 +197,10 @@ struct MergeFormView: View {
         layeredBody
             .onAppear { restoreDraftIfAny() }
             .onChange(of: formSignature) { _ in scheduleDraftSave() }
+            .onChange(of: scenePhase) { phase in
+                // 切后台/锁屏时立刻存一次草稿，不等 1.5 秒防抖
+                if phase != .active { writeDraft() }
+            }
     }
 
     private var layeredBody: some View {
@@ -740,6 +745,21 @@ struct MergeFormView: View {
     }
 
     // MARK: - 草稿：填到一半被系统杀掉 / 来电切走，回来接着填
+    /// 上一次「保存」或「清空」时的表单指纹；等于当前指纹说明没有未保存的变化
+    @State private var cleanSignature: String = ""
+
+    /// 表单里有没有值得存草稿的内容（新建记录时 isDirty 恒为 false，不能拿它判断）
+    private var hasContent: Bool {
+        if !work.kaicheStation.isEmpty || !work.daodaStation.isEmpty { return true }
+        if !work.kaicheCheci.isEmpty || !work.daodaCheci.isEmpty { return true }
+        if !coach.model.isEmpty || !coach.number.isEmpty || !coach.line.isEmpty { return true }
+        if !coach.crew.isEmpty || !coach.zhidao.isEmpty { return true }
+        if !coach.liangshu.isEmpty || !coach.zongzhong.isEmpty || !coach.jichang.isEmpty { return true }
+        if !coach.buzu.isEmpty || !coach.jianyi.isEmpty || !coach.liangdian.isEmpty { return true }
+        if !photoFile.isEmpty { return true }
+        return coach.scores.values.contains { $0 != 10 }
+    }
+
     /// 表单指纹：任何一个字段变了就变，用来触发草稿自动保存
     private var formSignature: String {
         [
@@ -766,15 +786,17 @@ struct MergeFormView: View {
     }
 
     private func writeDraft() {
-        guard isDirty else {
-            if editing == nil { RecordStore.shared.clearDraft() }
+        // 编辑已有记录时不写草稿：草稿只服务于「新建」这条路径
+        guard editing == nil else { return }
+        guard hasContent, formSignature != cleanSignature else {
+            RecordStore.shared.clearDraft()
             return
         }
         RecordStore.shared.saveDraft(formRecord())
     }
 
     private func restoreDraftIfAny() {
-        guard editing == nil, !isDirty else { return }
+        guard editing == nil, !hasContent else { return }
         guard let d = RecordStore.shared.loadDraft() else { return }
         let (w, c, files, notes) = Self.drafts(from: d)
         work = w
@@ -839,6 +861,7 @@ struct MergeFormView: View {
             photoFile = [:]
             photoNote = [:]
         }
+        cleanSignature = formSignature
     }
 
     // MARK: - 小组件
@@ -939,6 +962,7 @@ struct MergeFormView: View {
         photoFile = [:]
         draftBanner = false
         RecordStore.shared.clearDraft()
+        cleanSignature = formSignature
     }
 
     private func dismissKeyboard() {
