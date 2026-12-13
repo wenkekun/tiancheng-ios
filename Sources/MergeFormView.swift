@@ -480,19 +480,31 @@ struct MergeFormView: View {
                             Text(name)
                                 .font(.system(size: 13))
                                 .foregroundColor(.primary)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.8)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.vertical, 9)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 34)
                                 .background(Color(red: 0.94, green: 0.97, blue: 1.0))
                                 .cornerRadius(8)
                         }
+                        .buttonStyle(.plain)
                         Text(scoreText(coach.scoreOf(name)))
                             .font(.system(size: 17, weight: .bold))
                             .foregroundColor(scoreColor(coach.scoreOf(name)))
                             .frame(width: 44, alignment: .trailing)
-                        Button("重置") { coach.scores[name] = 10 }
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
-                            .frame(width: 34)
+                            .fixedSize()
+                        Button {
+                            coach.scores[name] = 10
+                        } label: {
+                            Text("重置")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                                .padding(.vertical, 6)
+                                .frame(width: 40)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
