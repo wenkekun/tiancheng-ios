@@ -437,7 +437,7 @@ struct MergeFormView: View {
     private func textBlock(_ title: String, text: Binding<String>, items: [String]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.system(size: 13, weight: .semibold))
-            box(
+            textBox(
                 TextField("", text: text, axis: .vertical)
                     .lineLimit(3...6)
                     .font(.system(size: 14))
@@ -725,6 +725,21 @@ struct MergeFormView: View {
             .font(.system(size: 14))
             .padding(.horizontal, 8)
             .frame(height: 34)
+            .background(Color(red: 0.97, green: 0.98, blue: 1.0))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.gray.opacity(0.28), lineWidth: 1)
+            )
+            .cornerRadius(8)
+    }
+
+    /// 多行输入框：高度随内容长，最小 88pt（放得下 3 行）
+    private func textBox<Content: View>(_ content: Content) -> some View {
+        content
+            .font(.system(size: 14))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8)
+            .frame(minHeight: 88, alignment: .topLeading)
             .background(Color(red: 0.97, green: 0.98, blue: 1.0))
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
