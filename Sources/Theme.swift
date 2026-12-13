@@ -447,7 +447,7 @@ struct TextAreaRow: View {
                 .font(.system(size: 14))
                 .foregroundStyle(Color.textMain)
             ScrollTextEditor(text: $text)
-                .frame(height: max(minHeight, 74))
+                .frame(minHeight: max(minHeight, 74), alignment: .topLeading)
                 .padding(.horizontal, 4)
                 .padding(.vertical, 2)
                 .background(Color.pageBG)

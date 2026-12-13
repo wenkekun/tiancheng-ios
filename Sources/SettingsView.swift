@@ -2,8 +2,27 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var store = RecordStore.shared
+
+    @AppStorage(CoverageNotify.enabledKey) private var reminderOn = true
+    @AppStorage(CoverageNotify.hourKey) private var reminderHour = 9
 
     private var pendingJobs: [QueuedJob] { model.queue.filter { $0.isPending } }
+
+    /// 「最近一条提醒是哪天」的现状提示
+    private var reminderSummary: String {
+        guard reminderOn else { return "已关闭，不会收到提醒。" }
+        let rows = Coverage.rows(records: store.records)
+        let upcoming = rows.compactMap { row -> (String, Int)? in
+            guard let remaining = row.remaining, remaining >= 0 else { return nil }
+            return (row.person.name, remaining)
+        }.sorted { $0.1 < $1.1 }
+        guard let first = upcoming.first else { return "还没有记录，先在「添乘填报」记一次。" }
+        let urgent = rows.filter { $0.level == .overdue }.count
+        var s = "最近要提醒的是 \(first.0)（还有 \(first.1) 天）。"
+        if urgent > 0 { s += "另有 \(urgent) 人已过期。" }
+        return s
+    }
 
     var body: some View {
         NavigationStack {
@@ -96,6 +115,45 @@ struct SettingsView: View {
                             .font(.system(size: 11))
                             .foregroundStyle(Color.textSub)
                             .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Card(title: "添乘覆盖提醒") {
+                        Toggle(isOn: $reminderOn) {
+                            Text("到期前提醒").font(.system(size: 14))
+                        }
+                        .tint(Color.brand)
+                        .onChange(of: reminderOn) { on in
+                            CoverageNotify.isEnabled = on
+                            if on { CoverageNotify.requestAuth() }
+                            CoverageNotify.reschedule(records: store.records)
+                        }
+
+                        if reminderOn {
+                            HStack {
+                                Text("提醒时间").font(.system(size: 14))
+                                Spacer()
+                                Picker("", selection: $reminderHour) {
+                                    ForEach(Array(stride(from: 6, through: 21, by: 1)), id: \.self) { h in
+                                        Text("\(h):00").tag(h)
+                                    }
+                                }
+                                .pickerStyle(.menu)
+                                .tint(Color.brand)
+                                .onChange(of: reminderHour) { h in
+                                    CoverageNotify.hour = h
+                                    CoverageNotify.reschedule(records: store.records)
+                                }
+                            }
+                        }
+
+                        Text("每人按「上次添乘 + 90 天」算到期日，在到期前 30 天、前 7 天、当天各提醒一次，共 \(GroupRoster.people.count * 3) 条。只在这台手机上提醒，不联网、不上传。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color.textSub)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Text(reminderSummary)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.textSub)
                     }
 
                     Card(title: "说明") {
