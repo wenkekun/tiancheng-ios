@@ -129,6 +129,15 @@ enum Coverage {
         return record.createdAt
     }
 
+    /// 覆盖列表里显示的车次：取出发车次；出发与到达不同时用「/」连起来
+    static func trainText(of record: LocalRecord) -> String {
+        let dep = record.kaicheType == "无" ? record.kaicheNo : record.kaicheType + record.kaicheNo
+        let arr = record.daodaType == "无" ? record.daodaNo : record.daodaType + record.daodaNo
+        if dep.isEmpty { return arr.isEmpty ? record.title : arr }
+        if arr.isEmpty || arr == dep { return dep }
+        return dep + "/" + arr
+    }
+
     static func parseDate(_ raw: String) -> Date? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
@@ -180,7 +189,7 @@ enum Coverage {
         for rec in records {
             let names = matchedNames(in: rec.crew)
             guard !names.isEmpty, let day = day(of: rec) else { continue }
-            let train = rec.title
+            let train = trainText(of: rec)
             for name in names {
                 hits[name, default: []].append(CoverHit(date: day, train: train))
             }
