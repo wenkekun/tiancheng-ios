@@ -109,7 +109,11 @@ struct MergeFormView: View {
     @Namespace private var segNS
 
     private let brands = ["FXD3J", "FXD1J", "KZ25TA"]
-    private let types = ["无", "C", "D", "0D", "DJ"]
+    /// 车次种类：优先用电脑上同步来的预设，没同步过才用内置默认
+    private var types: [String] {
+        let t = (model.presets.types ?? []).filter { !$0.isEmpty }
+        return t.isEmpty ? ["无", "C", "D", "0D", "DJ"] : t
+    }
     private let rateNames = ["仪容仪表", "出退勤作业", "调车作业", "平稳操纵", "机车操纵", "停车对标",
                              "确认信号及彻底瞭望", "呼唤应答及车机联控", "按图行车", "行车安全措施执行"]
 
