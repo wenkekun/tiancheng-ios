@@ -171,9 +171,10 @@ enum Coverage {
         var hits: [String: [CoverHit]] = [:]
 
         // 期初基准先垫底，后面有更新的真实记录会顶上去
-        for (name, raw) in GroupRoster.baseline {
-            guard let d = parseDate(raw) else { continue }
-            hits[name, default: []].append(CoverHit(date: d, train: "", isBaseline: true))
+        for base in GroupRoster.baseline {
+            guard let d = parseDate(base.date) else { continue }
+            hits[base.name, default: []].append(
+                CoverHit(date: d, train: base.train, isBaseline: true))
         }
 
         for rec in records {
